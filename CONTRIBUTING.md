@@ -11,7 +11,7 @@ Coding agents do the implementation. The maintainer reviews and authorizes the m
 
 ## 2. Set up the issue branch before editing
 
-- Use [`scripts/start_issue.sh`](scripts/start_issue.sh) from the current `origin/main` with the actual issue number. The worktree-based version checks for branches linked directly to the issue and for open PRs that close it. It reuses a single matching branch or creates one from GitHub's `main`. It reports conflicting candidates instead of choosing one.
+- Use [`scripts/start_issue.sh`](scripts/start_issue.sh) from the current `origin/main` with the actual issue number. The worktree-based version checks for branches linked directly to the issue and for open PRs that close it. It reuses a single matching branch or creates one from GitHub's `main` using GitHub's `<issue-number>-<slugified-title>` naming. It reports conflicting candidates instead of choosing one.
 - The script creates or reuses an issue worktree, assigns the issue, and clears `needs-triage`. It leaves the current checkout and other local branches in place. Use `origin` for the GitHub repository containing the issue. An optional second argument sets the path for a new worktree.
 
 ```bash

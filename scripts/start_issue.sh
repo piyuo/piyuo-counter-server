@@ -2,15 +2,9 @@
 # Usage: start_issue.sh <issue-number> [worktree-path]
 set -euo pipefail
 
-main() {
-    local issue="${1:-}"
-    if [[ ! "$issue" =~ ^[1-9][0-9]*$ || $# -gt 2 ]]; then
-        echo 'Usage: start_issue.sh <issue-number> [worktree-path]' >&2
-        return 1
-    fi
-
-    local branch
-    branch=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F issue="$issue" -f query='
+find_issue_branch() {
+    local issue="$1"
+    gh api graphql -F owner='{owner}' -F name='{repo}' -F issue="$issue" -f query='
         query($owner: String!, $name: String!, $issue: Int!) {
           repository(owner: $owner, name: $name) {
             nameWithOwner
@@ -39,23 +33,32 @@ main() {
              any($prs[]; .isCrossRepository or .baseRefName != "main") then
           error("A linked branch or open PR uses a fork or another base. Identify the issue branch before continuing.")
         else
-          ([$refs[].name] + [$prs[].headRefName]) | unique[]
-        end')
+          ([$refs[].name] + [$prs[].headRefName] | unique) as $branches |
+          if ($branches | length) > 1 then
+            error("Issue has multiple candidate branches: " + ($branches | join(", ")))
+          else
+            $branches[]
+          end
+        end'
+}
 
-    if [[ "$branch" == *$'\n'* ]]; then
-        printf 'Issue #%s has multiple candidate branches:\n%s\n' "$issue" "$branch" >&2
+main() {
+    local issue="${1:-}"
+    if [[ ! "$issue" =~ ^[1-9][0-9]*$ || $# -gt 2 ]]; then
+        echo 'Usage: start_issue.sh <issue-number> [worktree-path]' >&2
         return 1
     fi
 
+    local branch
+    branch=$(find_issue_branch "$issue")
     if [[ -z "$branch" ]]; then
-        branch="issue-$issue"
-        git fetch origin
-        if git show-ref --verify --quiet "refs/heads/$branch" ||
-           git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-            printf 'Branch %s already exists without an issue or PR link. Verify it before continuing.\n' "$branch" >&2
+        # Without --name, GitHub uses the issue number and slugified title.
+        gh issue develop "$issue" --base main >/dev/null
+        branch=$(find_issue_branch "$issue")
+        if [[ -z "$branch" ]]; then
+            printf 'Could not find the new branch for issue #%s.\n' "$issue" >&2
             return 1
         fi
-        gh issue develop "$issue" --base main --name "$branch"
     fi
     git check-ref-format "refs/heads/$branch"
     git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
