@@ -90,3 +90,12 @@ gh pr merge "$pr_number" --rebase --match-head-commit "$reviewed_head"
 - Inspect `git cherry main "$issue_branch"` before deleting the local issue branch. A line starting with `+` means that commit has no patch equivalent in `main`; investigate and keep the branch until its changes are accounted for. Rebase merging changes commit IDs, so equivalent commits can show up with a `-` even when their original IDs are absent from `main`.
 - Delete the completed local branch with `git branch -d -- "$issue_branch"`. If Git refuses because of the rebase, use `git branch -D -- "$issue_branch"` only after confirming GitHub merged the PR and that the branch contains no work missing from `main`. Keep remote branch deletion separate and do it only when authorized.
 - Confirm `git status --short --branch` shows `main` in sync with `origin/main`. Report the merged PR, issue closure, and any cleanup that remains blocked.
+
+
+## GitHub releases
+
+[Release Please](.github/workflows/release-please.yml) runs on pushes to `main` and supports manual runs from `main` for retries. The [Node release configuration](release-please-config.json) tracks the single root package. The [version manifest](.release-please-manifest.json) records the version as part of each release PR. The workflow publishes GitHub releases for this private npm package.
+
+1. In the repository’s **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests** so the built-in token can open release PRs.
+2. After a releasable commit reaches `main`, review the generated PR. Check that `package.json`, both version fields in `package-lock.json`, the release manifest, and `CHANGELOG.md` agree. If GitHub shows **Approve workflows to run**, approve the checks on the release PR.
+3. Rebase and merge the release PR after review. Check that **Release Please** succeeds on `main` and that the GitHub release and `v<version>` tag appear.
