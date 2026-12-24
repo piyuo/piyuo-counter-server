@@ -1,0 +1,96 @@
+name: 🔧 Chore
+description: Maintenance tasks such as build, CI/CD, config, tooling, dependencies, or cleanup
+title: "chore: "
+labels: ["chore"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping keep the project maintained! Please describe the task clearly.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-flight Checklist
+      description: Please ensure you've completed these steps before submitting
+      options:
+        - label: I have searched existing issues to ensure this is not a duplicate
+          required: true
+        - label: I have read the contributing guidelines
+          required: true
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Chore Type
+      description: What kind of maintenance task is this?
+      options:
+        - Build
+        - CI/CD
+        - Configuration
+        - Tooling
+        - Dependencies
+        - Cleanup / Restructure
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: task
+    attributes:
+      label: What Needs to Be Done
+      description: A clear and concise description of the maintenance task.
+      placeholder: Describe what needs to be changed or updated...
+    validations:
+      required: true
+
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Why Is This Needed
+      description: Explain why this task is needed or what problem it prevents.
+      placeholder: Describe the motivation or impact...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Describe what "done" looks like (EARS statements welcome).
+      placeholder: |
+        - ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: How important is this task?
+      options:
+        - Low - Nice to have
+        - Medium - Would be helpful
+        - High - Important for my use case
+        - Critical - Blocking my work
+    validations:
+      required: true
+
+  - type: textarea
+    id: ai_assistance
+    attributes:
+      label: "🤖 AI Assistance (Optional)"
+      description: If AI tools helped identify or plan this task, please share the prompt used for transparency.
+      placeholder: |
+        Prompt used: "..."
+        AI tool: ChatGPT/Claude/Copilot/etc.
+
+        Generated ideas or suggestions:
+        <!-- Include any AI-generated suggestions here -->
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context (Optional)
+      description: Provide any other helpful context, references, or links.
+      placeholder: Any additional information that might be helpful...
