@@ -24,7 +24,9 @@ Merging, force-pushing and deploying need explicit permission.
 ## Issue and branch
 
 - Use the linked issue. Without one, search existing issues for duplicates, then create it with any available GitHub tool (such as `gh` or a GitHub MCP server).
-- Format new issues using [ai_assist_issue.yml](.github/ISSUE_TEMPLATE/ai_assist_issue.yml) (and the matching template in [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE)): lowercase title of 50 characters or fewer with no trailing punctuation, prefixed with `fix:`, `feat:`, `docs:` or `chore:`. Include EARS requirements, relevant blueprint references and acceptance criteria. [label-check.yml](.github/workflows/label-check.yml) applies the type label and `needs-triage`.
+- Use the same title for the issue, first commit and PR. The format is `type(scope): description #123`, where `123` is the GitHub issue number. Keep the full title lowercase and at most 50 characters. Use `fix`, `feat`, `docs` or `chore`, choose a scope that names the area of work, and end the description without punctuation.
+- Create a new issue with `type(scope): description`. Once GitHub assigns the number, append ` #<issue-number>` to the issue title before creating the branch. Update a linked issue's title to the same format if needed. For issue #1, use `feat(server): build the v1 counter server #1` on all three.
+- Format the body using [ai_assist_issue.yml](.github/ISSUE_TEMPLATE/ai_assist_issue.yml) and the matching [issue template](.github/ISSUE_TEMPLATE/). Include EARS requirements, relevant blueprint references and acceptance criteria. [label-check.yml](.github/workflows/label-check.yml) applies the type label and `needs-triage`.
 - Reuse an existing issue branch. Otherwise create one from an up-to-date `main`, in its own worktree so that existing uncommitted work is never touched:
 
 ```sh
@@ -46,9 +48,9 @@ git worktree add ../issue-<issue-number> <branch-name>
 
 ## Commit and PR
 
-- Use `type(scope): description #123` for commits. The lowercase `(scope)` is required (issue titles omit it). Keep the header at most 100 characters. Typical types are `feat`, `fix`, `docs` and `chore`. Release automation uses the `chore(main):` exception in [commitlint](.github/workflows/commitlint.config.mjs).
+- Copy the complete issue title verbatim as the first commit header. For later commits, use `type(scope): description #123` with the same issue number and a header of at most 100 characters. Release automation uses the `chore(main):` exception in [commitlint](.github/workflows/commitlint.config.mjs).
 - Stage only files that belong to the issue, commit and run `git push -u origin HEAD`.
-- Open a PR against `main` titled `<issue title> #<issue-number>`, using the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
+- Open a PR against `main` using the [PR template](.github/PULL_REQUEST_TEMPLATE.md) and copy the complete issue title verbatim into the PR title.
 
 ### PR description
 

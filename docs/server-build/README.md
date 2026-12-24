@@ -2,7 +2,7 @@
 
 Build the independent `piyuo-counter-server` repository as an npm-managed Next.js App Router application with Node.js LTS, TypeScript, React, Tailwind CSS, Recharts, Zod, Vitest, and a persistent writable filesystem. The Product & Architecture Plan supplied for this handoff defines the product and visual direction. This guide defines the protocol, storage contract, analytics, and implementation order.
 
-The Flutter evidence is pinned to commit `fc038ef9abfbef0585017683f7d322b6d6368ae6` of the Piyuo Counter repository. Source paths throughout the guide are verification references. The server implementation and its Vitest suite can run from this package and the product plan without the Flutter checkout. Copy this directory into the new repository. Keep the JSON and TypeScript contract references with the docs and copy the portable JSON fixtures into `tests/fixtures`.
+The Flutter evidence is pinned to commit `fc038ef9abfbef0585017683f7d322b6d6368ae6` of the Piyuo Counter repository. Source paths throughout the guide are verification references. The server implementation and its Vitest suite can run from this package and the product plan without the Flutter checkout. The application and Vitest suite import the portable JSON and Zod contract directly from this directory. See the [root README](../../README.md) for install and launch commands.
 
 | Read in this order | Use it for |
 |---|---|
@@ -36,7 +36,7 @@ lib/analytics/aggregation.ts         Calendar and profile rollups
 lib/analytics/metrics.ts             Aggregate and explain metrics
 lib/insights/dashboard.ts            Selection, same-window comparison and chart view models
 components/charts/                  Client-only interactive Recharts components
-tests/fixtures/                     Generated Dart expectations and HTTP cases
+docs/server-build/fixtures/         Generated Dart expectations and HTTP cases
 ```
 
 Request → bounded UTF-8 JSON parse → Zod and cross-field validation → serialized filesystem merge → durable acknowledgment. Page request → validated query selection → original observations → pure analytics → view model → HTML/chart. Keep `node:fs/promises`, secrets, demo policy, and data access in server-only modules. Select the Node runtime for the upload route and filesystem pages. Server Components should call the read and analytics functions directly. Use URL search parameters and navigation for changes in selection. Use request-time rendering or explicit revalidation after accepted uploads so stale lists and analytics do not survive a refresh. Keep the GitHub hostname and copied upload origin configured or verified against trusted deployment settings rather than blindly trusting a forwarded Host header. [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers) · [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
@@ -56,4 +56,14 @@ Use one writing process per `DATA_DIR`. Use the same standard Node build and fil
 | Coverage and area history | The Dart rate denominator is observation-level coverage, even when a requested area is missing from some inputs. An area's configuration history and coverage are unavailable. Show the disclosure and confirm product expectations before offering area-specific coverage or combining a reused ID across known configuration changes. |
 | Wall clock and “Today” | Wire data lacks a timezone. Default to the most recent uploaded business date and show its date. Enable relative “Today” only with an explicit server-managed business timezone. Preserve historical comparisons relative to the selected business date. |
 | Demo access | Confirm the published demo decision for anonymous uploads versus app-compatible optional bearer credentials. Proposed limits and public projections are in the filesystem guide. Device UUIDs and free-text metadata must stay out of public raw exports. |
-| Product choices | MIT remains subject to approval. Exact origin, launch limits, private access policy and public demo admission require owner confirmation. No real-device upload, production behavior, or TypeScript application has been validated by this documentation task. |
+| Product choices | MIT remains subject to approval. Exact origin, launch limits, private access policy and public demo admission require owner confirmation. Real device integration requires verification with a Counter installation. |
+
+## Version 1 implementation decisions
+
+- The private local default accepts app-compatible writes without credentials. Demo writes require `PIYUO_UPLOAD_TOKEN` until public admission is approved. Demo mode uses a shared global limiter because the service has no verified client address.
+- Enable uploaded JSON inspection only with `PRIVATE_RAW_INSPECTION=true` on a deployment that already enforces authorized private reads. The upload bearer token does not authorize web reads. Demo never enables private inspection.
+- The hourly chart and its accessible data table preserve missing buckets and measured zero. Charts, cards and detail subtotals use original observations directly. A zero-coverage row can display the stored event count in detail, but has no individual rate.
+- Calendar rollups are available for compatibility checks. Monthly and yearly average profiles, business-period presets, and recent-hour reconstruction remain deferred as specified by the dashboard guideline.
+- For launch, measure sizes using representative device uploads and confirm retention and admission limits, site origin, read access, contact/deletion handling, and license. Verify a real-device upload from the intended network.
+
+The Next.js configuration disables framework-managed agent rules and upgrade prompts so starting the development server preserves the repository's own agent instructions.

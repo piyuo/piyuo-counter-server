@@ -1,41 +1,47 @@
 # Piyuo Counter Server
 
-A self-hosted reference server for [Piyuo Counter uploads](docs/server-build/upload-protocol.md). It receives five-minute pedestrian and vehicle observations, stores one JSON file per device and business date, and turns those observations into historical traffic insights. Uploads contain aggregate observations without camera frames or tracking IDs.
+A self-hosted reference server for [Piyuo Counter uploads](docs/server-build/upload-protocol.md). It receives five-minute pedestrian and vehicle observations, stores daily JSON files, and shows historical traffic insights. Uploads contain aggregate observations without camera frames or tracking IDs.
 
-## Development status
+## Quick start
 
-This checkout contains the build blueprint, compatibility fixtures, and GitHub workflow. The application scaffold is the first implementation task. The server and its tests run independently of the Flutter checkout.
-
-## Build from the blueprint
-
-Read the [technical build guide](docs/server-build/README.md) for the implementation order and module layout. Use the following references for each part of the application.
-
-| Area | Source |
-| --- | --- |
-| Upload endpoint, response behavior, and observation identity | [Upload protocol](docs/server-build/upload-protocol.md), [TypeScript and Zod contract](docs/server-build/contract.ts), [JSON Schema](docs/server-build/payload-schema-v2.json) |
-| Daily files, atomic writes, retention, and public demo policy | [Filesystem guide](docs/server-build/filesystem.md) |
-| Metric formulas, units, and comparisons | [Analytics guide](docs/server-build/analytics.md) |
-| Pages, interactions, and version 1 scope | [Dashboard design guideline](docs/server-build/DASHBOARD_DESIGN_GUIDELINE.md) |
-| Expected protocol and analytics results | [Dart-generated JSON fixtures](docs/server-build/fixtures/README.md) |
-
-Build in this order.
-
-1. Scaffold a single npm-managed Next.js App Router app with Node.js LTS, TypeScript, React, Tailwind CSS, Recharts, Zod, and Vitest.
-2. Implement `POST /api/upload` with schema 2 validation, bounded request parsing, and retry-safe atomic JSON storage.
-3. Verify metric calculations against the fixtures, then build Overview, Dashboard with observation drill-down, and API Docs. Include explicit sample mode and historical comparisons for Yesterday and Same day last week.
-4. Verify a real Counter upload before claiming client integration. Confirm the public URL, access policy, demo limits, and license with the owner before publication.
-
-## Local setup after scaffolding
-
-Run from the repository root once `package.json` and its scripts exist.
+Use Node.js 24 LTS and npm. From the repository root:
 
 ```sh
-npm install
+npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-The scaffold should provide `.env.example` with `DATA_DIR=./data` and `DEMO_MODE=false`. Run one Node.js writer per `DATA_DIR` on a persistent, writable volume outside public assets. For a production build, run `npm run build` and then `npm start`.
+Open [http://localhost:3000](http://localhost:3000). Use **Explore sample data** to try the dashboard before sending an upload. Samples use the same calculators and never enter the storage directory.
 
-In the Counter app, select **Your Own Server** and enter the full reachable URL ending in `/api/upload`. Use a LAN address for a phone on the same network or a reachable HTTPS endpoint. After a five-minute window closes, wait for the scheduled upload or use **Upload Now**.
+To connect a phone, set `UPLOAD_ORIGIN` in `.env.local` to the server's reachable LAN or HTTPS origin and restart the server. In Counter, choose **Your Own Server** and enter the full URL shown on Overview, including `/api/upload`. After a five-minute window closes, wait for the scheduled upload or use **Upload Now**. For a local smoke test with synthetic data:
 
-Read [AGENTS.md](AGENTS.md) for implementation rules and [CONTRIBUTING.md](CONTRIBUTING.md) for the issue, verification, and PR workflow.
+```sh
+curl -i http://localhost:3000/api/upload \
+  -H 'Content-Type: application/json' \
+  --data-binary @docs/server-build/fixtures/normal.upload.json
+```
+
+A successful response is `{"v":1,"ok":true,"data":null}`. Refresh Overview and open the device to see the stored observation. The site's **API Docs** page documents the contract and provides example and schema downloads.
+
+## Storage and analytics
+
+Use one Node.js writer per `DATA_DIR` on a persistent, writable volume. The server validates every observation before changing files, replaces daily files atomically, and preserves the first committed values for each device, target and five-minute civil slot. The dashboard calculates recorded totals, normalized rates, frame-weighted occupancy, completed stay durations and peaks directly from those original rows. Yesterday and Same day last week align by business-local time and share the primary day's cutoff.
+
+For production, run `npm run build` and `npm start`. Keep the storage volume outside public assets and Git. The default `./data` is ignored. Put confidential deployments behind HTTPS and an authorized private read boundary. Write admission is configured separately.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `DATA_DIR` | `./data` | Private persistent storage root |
+| `UPLOAD_ORIGIN` | Unset | Reachable HTTP or HTTPS origin used for the Overview upload URL |
+| `PIYUO_UPLOAD_TOKEN` | Unset | Optional bearer credential for private writes, required to admit demo writes |
+| `DEMO_MODE` | `false` | Public projections, seven-day viewing retention, global admission budget and 100 MB committed storage cap. Use a separate volume from private data. |
+| `PRIVATE_RAW_INSPECTION` | `false` | Enable reconstructed observation JSON behind an authorized private read boundary. Sample JSON is always available and demo upload JSON is never rendered. |
+
+Demo observations expire seven days from first receipt. Cleanup occurs at startup and during uploads. A retry preserves the original expiry while a slot is retained. Confirm admission, data access, contact/deletion handling, the deployment origin and the license with the owner before publishing a public demo.
+
+## Development
+
+Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. The Vitest suite uses the Dart-generated compatibility JSON and temporary filesystem storage. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and the [technical build guide](docs/server-build/README.md) for the protocol, filesystem rules, calculations and dashboard scope.
+
+The included smoke test uses synthetic observations. Confirm a real Counter upload before claiming device integration.

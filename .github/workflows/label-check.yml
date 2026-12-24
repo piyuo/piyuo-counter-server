@@ -20,25 +20,9 @@ jobs:
                       const issue_number = context.payload.issue.number;
                       const existingLabels = context.payload.issue.labels.map(l => l.name);
 
-                      const labelMap = {
-                        "feat:": ["feat", "needs-triage"],
-                        "fix:": ["fix", "needs-triage"],
-                        "docs:": ["docs", "needs-triage"],
-                        "chore:": ["chore", "needs-triage"]
-                      };
-
-                      let labelsToAdd = [];
-
-                      for (const [prefix, requiredLabels] of Object.entries(labelMap)) {
-                        if (title.startsWith(prefix)) {
-                          for (const label of requiredLabels) {
-                            if (!existingLabels.includes(label)) {
-                              labelsToAdd.push(label);
-                            }
-                          }
-                          break;
-                        }
-                      }
+                      const match = /^(feat|fix|docs|chore)(?:\([^)]+\))?:/.exec(title);
+                      const requiredLabels = match ? [match[1], "needs-triage"] : [];
+                      const labelsToAdd = requiredLabels.filter(label => !existingLabels.includes(label));
 
                       if (labelsToAdd.length > 0) {
                         await github.rest.issues.addLabels({

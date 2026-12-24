@@ -105,16 +105,10 @@ body:
 
         ## 🏷️ Title Rules (STRICT)
 
-        - MUST be **50 characters or fewer**
-        - Lowercase only
-        - No punctuation at the end
-        - Start with one of:
-          - `fix:`
-          - `feat:`
-          - `docs:`
-          - `chore:`
-        - Describe the **core problem or request only**
-        - If the title is too long, rewrite it until it fits
+        - Use `type(scope): description` with `fix`, `feat`, `docs` or `chore` as the type.
+        - Use a lowercase scope that names the area of work and a lowercase description with no trailing punctuation.
+        - Once GitHub assigns the number, append ` #<issue-number>` to the issue title. The full title must be **50 characters or fewer**, including the suffix.
+        - Use the final issue title verbatim for the first commit and PR.
 
         ---
 
@@ -128,7 +122,7 @@ body:
 
         ````
         ```markdown
-        fix: short title here
+        fix(upload): handle empty uploads
 
         Issue content here
         ```

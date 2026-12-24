@@ -1,6 +1,6 @@
 name: 📚 Documentation
 description: Report missing or incorrect documentation
-title: "docs: "
+title: "docs(scope): "
 labels: ["docs"]
 body:
   - type: markdown

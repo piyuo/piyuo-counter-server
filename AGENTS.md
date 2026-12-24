@@ -2,6 +2,8 @@
 
 Read [README.md](README.md) for project status, [CONTRIBUTING.md](CONTRIBUTING.md) for workflow, and the [technical build guide](docs/server-build/README.md) before implementation. This repository is the standalone TypeScript server. Flutter paths in the blueprint refer to the upstream evidence checkout.
 
+For implementation requests, follow [CONTRIBUTING.md](CONTRIBUTING.md), including creating the issue, pushing the issue branch, and opening the PR. Use an existing matching issue when available. If issue or branch setup is blocked, tell the maintainer before starting implementation.
+
 ## Implementation rules
 
 - Follow the [upload protocol](docs/server-build/upload-protocol.md) and [runtime validation contract](docs/server-build/contract.ts). Accept same-business-date schema 2 observations at `POST /api/upload`. Acknowledge committed uploads with `{"v":1,"ok":true,"data":null}` and return non-2xx on failure. A valid empty upload is a no-op.

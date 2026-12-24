@@ -26,7 +26,7 @@ The following request file is byte-ready synthetic JSON serialized by Dart. The 
 ```sh
 curl -i http://localhost:3000/api/upload \
   -H 'Content-Type: application/json' \
-  --data-binary @fixtures/normal.upload.json
+  --data-binary @docs/server-build/fixtures/normal.upload.json
 ```
 
 ```http
@@ -43,7 +43,7 @@ Content-Type: application/json
 {"v":1,"ok":false,"error":"Invalid payload","data":null}
 ```
 
-Return `400` for malformed JSON, unsupported schema versions, invalid fields, and mixed dates. Use `415` for an unsupported media type or content encoding, `413` for the request byte cap, `401` for missing or invalid credentials on a protected route, `429` for rate limits, and `503` for temporary storage unavailability or quota exhaustion. These are reference-server choices. Return a bounded error description for integrators. Never report partial persistence as success. Return `200` for a valid retry containing only previously saved slots, after confirming the existing committed data. HTTP-level examples and expected interpretations are in [protocol cases](fixtures/protocol.json).
+Return `400` for malformed JSON, unsupported schema versions, invalid fields, and mixed dates. Use `408` when reading the request times out, `415` for an unsupported media type or content encoding, `413` for the request byte cap, `401` for missing or invalid credentials on a protected route, `429` for rate limits, and `503` for temporary storage unavailability or quota exhaustion. These are reference-server choices. Return a bounded error description for integrators. Never report partial persistence as success. Return `200` for a valid retry containing only previously saved slots, after confirming the existing committed data. HTTP-level examples and expected interpretations are in [protocol cases](fixtures/protocol.json).
 
 ### Batching, scheduling and retry
 
