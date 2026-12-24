@@ -62,3 +62,15 @@ For the optional public `DEMO_MODE=true`, take the product plan's 7-day viewing 
 | Consent | Show the product plan’s notice that uploaded observations may be visible, viewing retention is up to seven days, cleanup is periodic, and confidential business information must stay out of the demo. Confirm whether public anonymous writes are acceptable. Without a credential, an admitted sender can claim another known device ID. Privacy projections and limits reduce several risks but do not authenticate devices. Provide contact/deletion handling before launch. |
 
 Run the same storage code in both modes. Do not copy bundled examples to `DATA_DIR`. Samples are an immutable read source selected explicitly and are independent of quota and cleanup. Node is the runtime for filesystem actions. No background worker is required.
+
+### Initial payload measurements
+
+The table uses 288 synthetic five-minute observations from the bundled complete-day fixture. Multi-area examples add copies of the synthetic entrance area with distinct IDs. Stored sizes include one first receipt per row, a fixed-length demo alias and the daily metadata. These measurements use compact UTF-8 JSON and exclude filesystem allocation overhead.
+
+| Areas per observation | Upload bytes | Demo daily-file bytes |
+| --- | ---: | ---: |
+| 1 | 154,567 | 173,141 |
+| 8 | 870,247 | 888,821 |
+| 32 | 3,330,343 | 3,348,917 |
+
+At the current 2 MiB cap, the 32-area example exceeds the byte limit even though its area count is within the demo limit. The mobile client can batch by date without splitting by byte size, so confirm representative payload sizes from real devices before freezing public limits.

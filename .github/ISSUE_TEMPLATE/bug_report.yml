@@ -1,6 +1,6 @@
 name: 🐛 Bug Report
 description: Report a bug to help us improve
-title: "fix: "
+title: "fix(scope): "
 labels: ["fix"]
 body:
   - type: markdown

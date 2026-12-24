@@ -1,6 +1,6 @@
 name: 🔧 Chore
 description: Maintenance tasks such as build, CI/CD, config, tooling, dependencies, or cleanup
-title: "chore: "
+title: "chore(scope): "
 labels: ["chore"]
 body:
   - type: markdown
