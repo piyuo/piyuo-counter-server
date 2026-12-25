@@ -48,7 +48,7 @@ The [Application Checks workflow](.github/workflows/application-checks.yml) inst
 
 Add focused Vitest tests for new behavior. Use the [Dart-generated compatibility fixtures](docs/server-build/fixtures/README.md) for contract and metric checks and a temporary `DATA_DIR` for filesystem integration tests. See the [technical build guide](docs/server-build/README.md) for the protocol, filesystem rules, calculations, and dashboard scope. Follow the [contribution workflow](CONTRIBUTING.md) for issue setup, verification, and review.
 
-The included smoke test uses synthetic observations. Confirm a real Counter upload before claiming device integration.
+The included smoke test uses synthetic observations. Confirm a real Counter upload before claiming device integration. To run the repeatable production smoke check against isolated temporary private and demo instances, run `npm run smoke` (or `node scripts/smoke.mjs --skip-build` to reuse an existing `.next` build).
 
 ## Releases
 

@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint app components lib tests instrumentation.ts *.config.* docs/server-build/contract.ts",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "next": "^16.0.0",
