@@ -11,31 +11,44 @@ Before editing files or changing Git or GitHub state, read all of [CONTRIBUTING.
 - Never merge without a direct message from the maintainer authorizing that PR.
 - After a merge, [clean up](CONTRIBUTING.md#6-clean-up-and-return-to-the-latest-main).
 
-## Lead agent and independent review
+## Single-agent default and authorized independent review
 
-The primary Codex conversation is led by the lead agent, who coordinates review automatically and is the sole agent responsible for implementation, Git and GitHub changes, and the full contribution lifecycle. Reviewers can inspect Git state and report findings to the lead. They cannot delegate or manage repository or GitHub state. The maintainer continues to work with the lead agent.
+Single-agent development is the default for all tasks, including questions and investigations, planning and design, bug fixes, feature development, architecture changes, refactoring, testing and verification, and code review. The primary agent owns requirements analysis, design, implementation, testing, self-review, Git and GitHub changes, and the complete contribution lifecycle. Complexity alone does not justify spawning additional agents.
 
-Classify implementation requests by risk and scope. Escalate to a higher classification when warranted. Questions, plans, and review-only requests remain read-only for the repository and GitHub.
+Identify any self-review as such; never represent self-review as independent review.
 
-| Classification | Examples | Review |
-| --- | --- | --- |
-| Simple | Typos, minor documentation corrections, straightforward label changes | The lead may complete the work directly. |
-| Standard | Ordinary bug fixes, UI features, application behavior changes | Obtain independent QA review after implementation and before final PR delivery. |
-| Complex | Architecture, data contracts, storage, analytics calculations, security, privacy, major refactoring, or cross-component changes | Obtain independent design review before implementation. Evaluate the findings, implement and add focused tests where applicable, then obtain independent QA review. Resolve confirmed in-scope defects and verify the final changes before PR delivery. |
+### Authorization for additional agents
 
-The [design reviewer definition](.codex/agents/design-reviewer.toml) and [QA reviewer definition](.codex/agents/qa-reviewer.toml) are the authoritative sources for reviewer responsibilities. Use this delegation order for each required review.
+Consider independent review only when a task is exceptionally complex, critical, or high-risk, and independent review is expected to provide substantial value. Never spawn additional agents silently.
 
-1. **Named custom agent.** Prefer spawning the corresponding repository-level custom agent by name when supported.
-2. **Default independent subagent.** If named custom-agent execution is unavailable, read the corresponding TOML definition and explicitly pass its full `developer_instructions`, assigned role, restrictions, and task-specific context to a default subagent. The review counts as independent when the subagent receives those instructions, runs in a separate execution context, and returns its own findings.
-3. **Single-agent fallback.** If independent subagents cannot be spawned, disclose the missing independent review. The lead may continue under the single-agent workflow. Self-review does not satisfy the independent-review requirement. For standard and complex tasks, obtain maintainer approval before treating the unavailable review as waived.
+Before starting implementation (or immediately upon discovering an unexpected critical risk during implementation, pausing work first), explain to the maintainer:
 
-In each reviewer assignment, include the original request, issue number and acceptance criteria when available, absolute issue worktree path, expected branch and HEAD, relevant specifications and contracts, exact scope, expected output, and applicable restrictions. For QA, include the base revision and the commit or working-tree diff under review. Identify any relevant untracked files in a working-tree review and pause edits until it finishes. Reviewers must verify the assigned worktree and revision before inspecting changes.
+- Why single-agent execution may be insufficient.
+- What specific risks justify independent review.
+- Which additional reviewer is recommended.
+- What the reviewer will be responsible for.
 
-Reviewer restrictions are behavioral instructions. Technical enforcement depends on the execution environment’s permissions. Before delegation, record the assigned worktree, branch, HEAD, staged, unstaged, and untracked changes, and any relevant GitHub state. After reviewers finish, verify that state against the pre-review snapshot. Investigate unexpected changes and preserve existing work before continuing.
+Obtain explicit authorization from the human maintainer before spawning any additional agent. Approval of an issue, implementation plan, or pull request does not authorize multi-agent execution. If not authorized, continue with the single-agent workflow where safe and feasible, and escalate unresolved critical risks to the maintainer. No waiver is required when independent review was never authorized.
 
-Wait for required reviewers to finish. Evaluate each finding as a blocker, in-scope defect or concern, design decision, test coverage gap, or out-of-scope improvement. Use findings as evidence against the existing acceptance criteria and keep unrelated improvements separate. Resolve confirmed in-scope defects and request renewed independent review when a fix materially changes reviewed behavior. Escalate unresolved disagreements or blockers to the maintainer and stop repeating the same review-and-fix cycle. A QA verdict of FAIL or INCOMPLETE leaves verification open.
+### Running an authorized review
 
-Identify any self-review as such. Independent review supplements the required checks and the maintainer's review and merge authorization.
+Keep authorized reviews minimal:
+
+- Use the minimum number of additional agents needed, with narrow, clearly defined scopes and only the relevant context, specifications, files, and acceptance criteria.
+- Avoid unnecessary repository-wide exploration and duplicate investigations.
+- Do not automatically invoke both design and QA reviewers, or start additional review rounds beyond the authorized scope. Obtain further maintainer authorization if another review is needed.
+
+The [design reviewer definition](.codex/agents/design-reviewer.toml) and [QA reviewer definition](.codex/agents/qa-reviewer.toml) are the authoritative sources for reviewer responsibilities. Use this delegation order for an authorized review:
+
+1. **Named custom agent.** Spawn the repository-level custom agent by name when supported.
+2. **Default independent subagent.** Otherwise, read the corresponding TOML definition and pass its full `developer_instructions`, assigned role, restrictions, and task-specific context to a default subagent running in a separate execution context.
+3. **Single-agent fallback.** If independent subagents cannot be spawned, disclose that the authorized independent review could not run and continue with the single-agent workflow where safe and feasible without representing self-review as independent review.
+
+In each reviewer assignment, include the original request, issue number and acceptance criteria when available, absolute issue worktree path, expected branch and HEAD, relevant specifications and contracts, exact narrow scope, expected output, and applicable restrictions. For QA, include the base revision, the commit or working-tree diff under review, and any relevant untracked files, and pause edits until the review finishes. Reviewers must verify the assigned worktree and revision before inspecting changes.
+
+Reviewers can inspect Git state and report findings to the primary agent, and cannot delegate or manage repository or GitHub state. Reviewer restrictions are behavioral instructions; technical enforcement depends on the execution environment’s permissions. Before delegation, record the assigned worktree, branch, HEAD, staged, unstaged, and untracked changes, and relevant GitHub state. After reviewers finish, verify that state against the snapshot, investigate unexpected changes, and preserve existing work before continuing.
+
+Wait for authorized reviewers to finish. Evaluate each finding as a blocker, in-scope defect or concern, design decision, test coverage gap, or out-of-scope improvement. Use findings as evidence against the existing acceptance criteria, keep unrelated improvements separate, resolve confirmed in-scope defects, and escalate unresolved disagreements or blockers to the maintainer. A QA verdict of FAIL or INCOMPLETE leaves verification open. Independent review supplements the required checks and the maintainer's review and merge authorization.
 
 ## Project conventions
 
