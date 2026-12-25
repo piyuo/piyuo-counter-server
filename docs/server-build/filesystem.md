@@ -73,4 +73,15 @@ The table uses 288 synthetic five-minute observations from the bundled complete-
 | 8 | 870,247 | 888,821 |
 | 32 | 3,330,343 | 3,348,917 |
 
-At the current 2 MiB cap, the 32-area example exceeds the byte limit even though its area count is within the demo limit. The mobile client can batch by date without splitting by byte size, so confirm representative payload sizes from real devices before freezing public limits.
+The 32-area example exceeds the 2 MiB request limit. It can be delivered across several same-date requests.
+
+The route tests also build the following requests from the same complete-day fixture and the sample entrance area. Each custom area uses a name of 128 UTF-8 bytes. These are synthetic measurements, including the 32-area stress case. A real device capture remains a separate integration check.
+
+| Case | Observations | Areas per observation | Upload bytes |
+| --- | ---: | ---: | ---: |
+| Routine hour, one target | 12 | 3 | 17,741 |
+| Catch-up day, one target | 288 | 3 | 424,135 |
+| Catch-up day, both targets | 576 | 3 | 848,479 |
+| Large unsplit day, one target | 288 | 32 | 4,339,207 |
+
+Both private and demo handlers accept the routine and catch-up requests in an isolated store. Both reject the large request with `413` and accept its observations when resent in three bounded same-date requests. Replaying a chunk or repeating a slot across a chunk boundary preserves its first record, receipt and metadata. [Request limits and retry behavior](upload-protocol.md#private-and-demo-request-limits)

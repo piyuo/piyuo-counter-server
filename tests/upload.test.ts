@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import normal from '@/docs/server-build/fixtures/normal.upload.json'
+import completeDay from '@/docs/server-build/fixtures/complete-day.upload.json'
 import fixtures from '@/docs/server-build/fixtures/compatibility.json'
 import businessTime from '@/docs/server-build/fixtures/business-time.json'
 import protocol from '@/docs/server-build/fixtures/protocol.json'
@@ -104,6 +105,128 @@ it('bounds media type, UTF-8, size and read time before any write', async () => 
   await vi.advanceTimersByTimeAsync(15_000)
   expect((await pending).status).toBe(408)
   expect(await readdir(root)).toEqual([])
+})
+
+const receptionModes = ['private', 'demo'] as const
+const multibyteLabel = '界'.repeat(42) + 'é'
+const fullDay = uploadSchema.parse(completeDay)
+
+function withAreas(customCount: number) {
+  return fullDay.observations.map(row => ({
+    ...row,
+    areas: [
+      row.areas[0],
+      ...Array.from({ length: customCount }, (_, index) => ({
+        ...valid.observations[0].areas[1],
+        areaId: index + 1,
+        areaName: multibyteLabel,
+      })),
+    ],
+  }))
+}
+
+function receiver(mode: typeof receptionModes[number]) {
+  const demo = mode === 'demo'
+  const uploadToken = demo ? 'local-test-token' : ''
+  const auth: Record<string, string> = demo ? { Authorization: 'Bearer ' + uploadToken } : {}
+  const store = new ObservationStore(root, demo)
+  const post = createUploadHandler(store, { demo, uploadToken })
+  return { store, send: (payload: unknown) => post(request(payload, auth)) }
+}
+
+it.each(receptionModes)('accepts routine, catch-up and two-target uploads in %s mode', async mode => {
+  const { store, send } = receiver(mode)
+  const rows = withAreas(2)
+  const twoTargets = rows.flatMap(row => [row, { ...row, target: 'vehicle' }])
+  const cases = [
+    { rows: rows.slice(0, 12), day: 12, bytes: 17_741 },
+    { rows, day: 13, bytes: 424_135 },
+    { rows: twoTargets, day: 14, bytes: 848_479 },
+  ]
+
+  for (const example of cases) {
+    const payload = {
+      ...fullDay,
+      observations: example.rows.map(row => ({ ...row, day: example.day })),
+    }
+    expect(Buffer.byteLength(JSON.stringify(payload))).toBe(example.bytes)
+    expect((await send(payload)).status).toBe(200)
+  }
+
+  const counts = Object.fromEntries((await store.list()).map(({ daily }) => [
+    daily.businessDate,
+    daily.records.length,
+  ]))
+  expect(counts).toEqual({ '2026-07-12': 12, '2026-07-13': 288, '2026-07-14': 576 })
+})
+
+it.each(receptionModes)('rejects an oversize day and accepts bounded chunks and resends in %s mode', async mode => {
+  const { store, send } = receiver(mode)
+  const observations = withAreas(31)
+  const payload = { ...fullDay, observations }
+  expect(Buffer.byteLength(JSON.stringify(payload))).toBe(4_339_207)
+  expect((await send(payload)).status).toBe(413)
+  expect(await readdir(root)).toEqual([])
+
+  const firstChunk = { ...payload, assignId: 'first', observations: observations.slice(0, 96) }
+  expect(await (await send(firstChunk)).json()).toEqual({ v: 1, ok: true, data: null })
+  const original = (await store.list())[0].daily.records
+
+  // Simulate a resend after a lost acknowledgment, with a changed observation at the boundary.
+  const repeated = { ...observations[95], frameCount: observations[95].frameCount + 1 }
+  const remainingChunks = [
+    { ...payload, assignId: 'retry', observations: [repeated, ...observations.slice(96, 192)] },
+    { ...payload, observations: observations.slice(192) },
+  ]
+  for (const chunk of remainingChunks) {
+    expect(Buffer.byteLength(JSON.stringify(chunk))).toBeLessThanOrEqual(maxBodyBytes)
+    expect((await send(chunk)).status).toBe(200)
+  }
+  expect((await send(firstChunk)).status).toBe(200)
+
+  const [{ daily }] = await store.list()
+  expect(daily.records.slice(0, 96)).toEqual(original)
+  expect(daily.records[95].assignId).toBe('first')
+  expect(daily.records.map(record => record.observation)).toEqual(observations)
+})
+
+it.each(receptionModes)('allows exactly the UTF-8 body limit and rejects the next byte in %s mode', async mode => {
+  const { send } = receiver(mode)
+  const payload = { ...valid, padding: multibyteLabel }
+  const remaining = maxBodyBytes - Buffer.byteLength(JSON.stringify(payload))
+  payload.padding += 'x'.repeat(remaining)
+  expect((await send(payload)).status).toBe(200)
+
+  const original = await readFile(filename())
+  payload.padding += 'x'
+  expect(JSON.stringify(payload).length).toBeLessThan(maxBodyBytes)
+  expect((await send(payload)).status).toBe(413)
+  expect(await readFile(filename())).toEqual(original)
+})
+
+it('applies demo limits to decoded UTF-8 fields even when the enclosing body fits', async () => {
+  const demoReceiver = receiver('demo')
+  const privateReceiver = receiver('private')
+  const [observation] = withAreas(2)
+  const maximumId = '界'.repeat(85) + 'x'
+  const payload = { ...fullDay, projectId: maximumId, assignId: maximumId, observations: [observation] }
+
+  for (const oversized of [
+    { ...payload, projectId: maximumId + 'x' },
+    { ...payload, assignId: maximumId + 'x' },
+    {
+      ...payload,
+      observations: [{
+        ...observation,
+        areas: observation.areas.map(area => ({ ...area, areaName: multibyteLabel + 'x' })),
+      }],
+    },
+  ]) {
+    expect((await demoReceiver.send(oversized)).status).toBe(400)
+    expect(await readdir(root)).toEqual([])
+  }
+  expect((await demoReceiver.send(payload)).status).toBe(200)
+  expect((await privateReceiver.send({ ...payload, projectId: maximumId + 'x' })).status).toBe(200)
 })
 
 it('preserves first observations, sorted targets and the midnight split', async () => {
