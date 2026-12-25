@@ -154,7 +154,7 @@ it.each(receptionModes)('accepts routine, catch-up and two-target uploads in %s 
     expect((await send(payload)).status).toBe(200)
   }
 
-  const counts = Object.fromEntries((await store.list()).map(({ daily }) => [
+  const counts = Object.fromEntries((await store.list()).files.map(({ daily }) => [
     daily.businessDate,
     daily.records.length,
   ]))
@@ -168,7 +168,7 @@ it.each(receptionModes)('accepts an unsplit 32-area day in %s mode', async mode 
   expect(Buffer.byteLength(JSON.stringify(payload))).toBe(4_339_207)
   expect((await send(payload)).status).toBe(200)
 
-  const [{ daily }] = await store.list()
+  const { files: [{ daily }] } = await store.list()
   expect(daily.records.map(record => record.observation)).toEqual(observations)
 })
 
@@ -184,7 +184,7 @@ it.each(receptionModes)('rejects an oversize day and accepts bounded chunks and 
 
   const firstChunk = { ...payload, assignId: 'first', observations: people }
   expect(await (await send(firstChunk)).json()).toEqual({ v: 1, ok: true, data: null })
-  const original = (await store.list())[0].daily.records
+  const original = (await store.list()).files[0].daily.records
 
   // Simulate a resend after a lost acknowledgment, with a changed observation at the boundary.
   const repeated = { ...people[287], frameCount: people[287].frameCount + 1 }
@@ -193,7 +193,7 @@ it.each(receptionModes)('rejects an oversize day and accepts bounded chunks and 
   expect((await send(retryChunk)).status).toBe(200)
   expect((await send(firstChunk)).status).toBe(200)
 
-  const [{ daily }] = await store.list()
+  const { files: [{ daily }] } = await store.list()
   expect(daily.records.slice(0, people.length)).toEqual(original)
   expect(daily.records[287].assignId).toBe('first')
   expect(daily.records.map(record => record.observation)).toEqual(observations)
@@ -243,14 +243,14 @@ it('preserves first observations, sorted targets and the midnight split', async 
   for (const [index, payload] of expected.requestsInOrder.entries()) {
     expect(await store.commit(uploadSchema.parse(payload))).toBe(expected.expectedInsertedCounts[index])
   }
-  const restored = await new ObservationStore(root, false).list()
+  const { files: restored } = await new ObservationStore(root, false).list()
   const observations = Object.fromEntries(restored.map(({ daily }) => [daily.businessDate, daily.records.map(row => row.observation)]))
   expect(observations).toEqual(expected.expectedObservationsByDate)
 })
 
 it('deduplicates the repeated fall-back slot in the scheduler fixture', async () => {
   for (const payload of businessTime.fallBack.requestsInOrder) expect((await post(request(payload))).status).toBe(200)
-  expect((await store.list()).flatMap(({ daily }) => daily.records.map(row => row.observation)))
+  expect((await store.list()).files.flatMap(({ daily }) => daily.records.map(row => row.observation)))
     .toEqual(businessTime.fallBack.expectedRetained)
 })
 
@@ -264,7 +264,7 @@ it('serializes concurrent conflicting requests and keeps the first metadata on r
   }
   const results = await Promise.all([store.commit(original, Date.now() - 1000), store.commit(changed)])
   expect(results).toEqual([1, 0])
-  const [{ daily }] = await new ObservationStore(root, false).list()
+  const { files: [{ daily }] } = await new ObservationStore(root, false).list()
   expect(daily.records[0].observation).toEqual(valid.observations[0])
   expect(daily.records[0].assignId).toBe('first')
   expect(daily.lastAcceptedAtUtc > daily.records[0].firstReceivedAtUtc).toBe(true)
@@ -273,11 +273,11 @@ it('serializes concurrent conflicting requests and keeps the first metadata on r
 it('handles concurrent HTTP deliveries and a retry after the client loses the acknowledgment', async () => {
   const responses = await Promise.all(Array.from({ length: 5 }, () => post(request(valid))))
   expect(responses.map(response => response.status)).toEqual(Array(5).fill(200))
-  const [{ daily: initial }] = await store.list()
+  const { files: [{ daily: initial }] } = await store.list()
   expect(initial.records).toHaveLength(1)
   const restarted = createUploadHandler(new ObservationStore(root, false), { demo: false, uploadToken: '' })
   expect((await restarted(request(valid))).status).toBe(200)
-  expect((await store.list())[0].daily.records).toEqual(initial.records)
+  expect((await store.list()).files[0].daily.records).toEqual(initial.records)
 })
 
 it('removes process-generated orphan files at startup without deleting unrelated files', async () => {
@@ -290,7 +290,7 @@ it('removes process-generated orphan files at startup without deleting unrelated
   const restarted = new ObservationStore(root, false)
   await restarted.initialize()
   expect((await readdir(directory)).sort()).toEqual(['13.json', 'operator-backup.tmp'])
-  expect((await restarted.list())[0].daily.records).toHaveLength(1)
+  expect((await restarted.list()).files[0].daily.records).toHaveLength(1)
 })
 
 it('keeps the original on rename failure and refuses to overwrite corrupt files', async () => {
@@ -304,7 +304,7 @@ it('keeps the original on rename failure and refuses to overwrite corrupt files'
   expect((await post(request(valid))).status).toBe(200)
   await writeFile(filename(), '{corrupt')
   expect((await post(request(valid))).status).toBe(503)
-  await expect(store.list()).rejects.toThrow('invalid-day')
+  expect((await store.list()).unavailable).toEqual([{ deviceId: valid.deviceId, date: '2026-07-13', code: 'invalid-day', bytes: 8 }])
   expect(await readFile(filename(), 'utf8')).toBe('{corrupt')
 })
 
@@ -329,12 +329,12 @@ it('serializes demo quota checks and expires first receipts on every read', asyn
   const outcomes = await Promise.allSettled([demo.commit(valid, now), demo.commit(nextDay, now)])
   expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1)
   expect(outcomes.filter(result => result.status === 'rejected')[0]).toMatchObject({ reason: { code: 'quota' } })
-  const [{ daily }] = await demo.list(now)
+  const { files: [{ daily }] } = await demo.list({ now })
   expect(daily.publicAlias).toMatch(/^device-[a-f0-9]{32}$/)
   expect(await demo.commit(valid, now + week - 1)).toBe(0)
-  expect((await demo.list(now + week))[0].daily.records).toHaveLength(0)
+  expect((await demo.list({ now: now + week })).files[0].daily.records).toHaveLength(0)
   expect(await demo.commit(nextDay, now + week)).toBe(1)
-  expect(await demo.list(now + week)).toHaveLength(1)
+  expect((await demo.list({ now: now + week })).files).toHaveLength(1)
 })
 
 it('enforces demo admission, field bounds and the global budget', async () => {

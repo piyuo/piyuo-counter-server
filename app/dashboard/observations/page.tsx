@@ -2,10 +2,10 @@ import Link from 'next/link'
 import { fiveMinuteSlots, inWindow } from '@/lib/analytics/aggregation'
 import { breakdown, detailValue, measurement, visibleValue } from '@/lib/analytics/metrics'
 import { config } from '@/lib/config'
-import { query, sampleDevices, selectDashboard, targetLabel, uploadedDevices, type Search } from '@/lib/insights/dashboard'
+import { loadDashboard, query, targetLabel, type Search } from '@/lib/insights/dashboard'
 import { formatMetric, isEvent, metrics, missingSamples, number, observedTime } from '@/lib/metric-display'
 import { clockLabel, parseCivil } from '@/lib/observations/civil'
-import { DemoNotice, EmptyDashboard } from '@/components/states'
+import { DemoNotice, EmptyDashboard, UnavailableObservations } from '@/components/states'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Observation detail' }
@@ -13,10 +13,8 @@ const dateLabel = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: '
 
 export default async function Observations({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams
-  const sample = query(search, 'source') === 'sample'
-  const devices = sample ? sampleDevices() : (await uploadedDevices()).devices
-  const selected = selectDashboard(devices, search, sample)
-  if (!selected) return <EmptyDashboard />
+  const { sample, selection: selected, incomplete } = await loadDashboard(search, true)
+  if (!selected) return incomplete ? <UnavailableObservations /> : <EmptyDashboard />
   const { area, areaOptions, date, device, metric, primary, target, url } = selected
   const requestedHour = query(search, 'hour')
   const hour = /^(?:[01]?\d|2[0-3])$/.test(requestedHour) ? Number(requestedHour) : primary[0]?.hour ?? 0
@@ -42,7 +40,10 @@ export default async function Observations({ searchParams }: { searchParams: Pro
         {sample && <div className="source-control"><strong>Sample data</strong><Link href="/dashboard">View uploaded observations</Link></div>}
       </div>
       {config.demo && !sample && <DemoNotice />}
-      <section className="panel section-panel">
+      {selected.primaryUnavailable ? <>
+        <p>{dateLabel.format(parseCivil(date)!)} · {clockLabel(start)}–{clockLabel(start + 60)}</p>
+        <UnavailableObservations selectedDay />
+      </> : <section className="panel section-panel">
         <div className="section-heading split-heading">
           <div><h2>{dateLabel.format(parseCivil(date)!)} · {clockLabel(start)}–{clockLabel(start + 60)}</h2>
             <p>{data.coveredSeconds ? observedTime(data.coveredSeconds) + ' observed' : 'No observed time'}</p>
@@ -89,7 +90,7 @@ export default async function Observations({ searchParams }: { searchParams: Pro
           <p>Reconstructed selection of stored observations for this hour.</p>
           <pre>{JSON.stringify({ schema: 2, observations: rows }, null, 2)}</pre>
         </details>}
-      </section>
+      </section>}
     </>
   )
 }
