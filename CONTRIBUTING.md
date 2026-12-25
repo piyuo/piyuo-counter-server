@@ -1,6 +1,6 @@
 # Contributing
 
-Coding agents do the implementation. The maintainer reviews and authorizes the merge. Start with [AGENTS.md](AGENTS.md), the [project README](README.md), and the [build blueprint](docs/server-build/README.md). Keep each change focused on one issue and its acceptance criteria.
+Coding agents do the implementation. The maintainer reviews and authorizes the merge. Start with [AGENTS.md](AGENTS.md), the [project README](README.md), and the technical specifications linked from the README. Keep each change focused on one issue and its acceptance criteria.
 
 When multiple agents participate, the lead agent owns the full contribution lifecycle. Independent agent review supplements the required checks and maintainer review.
 
@@ -29,7 +29,7 @@ Read the linked section before starting each step.
   3. **Start fresh.** Leave the current branch and its commits in place. Run `git fetch origin`, `git switch --no-overwrite-ignore main`, and `git merge --ff-only --no-overwrite-ignore origin/main`. Confirm that `main` matches `origin/main`, then create the issue and start work. If uncommitted changes would be carried over or disturbed, or the switch or update fails, stop and report the blocker.
 - Turn the request into observable acceptance criteria. Ask the maintainer if the scope is too unclear to write them. Resolve smaller ambiguities with the simplest choice and record it in the PR.
 - Use the linked issue when available. Otherwise search GitHub for a matching issue before creating one. Use the [AI Assist guide](.github/ISSUE_TEMPLATE/ai_assist_issue.yml) and the matching [issue template](.github/ISSUE_TEMPLATE/). When using `gh issue create`, put the applicable template fields in the Markdown body, including EARS requirements, relevant blueprint references, and acceptance criteria. After the [label workflow](.github/workflows/label-check.yml) runs, verify the type label and `needs-triage` before starting the issue.
-- Create a new issue with `type(scope): description` and append ` #<issue-number>` once GitHub assigns the number. Bring an existing issue title into this format if needed before setting up its branch. Use the exact final title for the issue, first commit, and PR. Keep it lowercase and at most 50 characters including the space and `#<issue-number>` suffix, use `fix`, `feat`, `docs`, or `chore` as the type, and end the description without punctuation. For example, all three titles for issue #1 were `feat(server): build the v1 counter server #1`.
+- Create a new issue with `type(scope): description` and append ` #<issue-number>` once GitHub assigns the number. Bring an existing issue title into this format if needed before setting up its branch. Use the exact final title for the issue, first commit, and PR. Keep it lowercase and at most 50 characters including the space and `#<issue-number>` suffix, use `fix`, `feat`, `docs`, or `chore` as the type, and end the description without punctuation. For example, use `feat(core): add initial configuration #1`.
 
 ## 2. Set up the issue branch before editing
 
@@ -48,20 +48,22 @@ git fetch origin &&
 ## 3. Implement and verify
 
 - Make the change on the issue branch. Preserve changes you did not make, update affected guides when commands, layout, or contracts change, and remove stale comments or debug code introduced by the work.
-- Add focused Vitest tests for new behavior. Use the [compatibility fixtures](docs/server-build/fixtures/README.md) for contract and metric checks and a temporary `DATA_DIR` for filesystem integration tests.
-- For application changes, run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. The [Application Checks workflow](.github/workflows/application-checks.yml) also runs these commands on pull requests to `main` using Node.js 24 and `npm ci`. GitHub reports the result on the pull request. The check is informational until the maintainer makes it required in GitHub branch rules. For docs-only changes, check links, paths, commands, and consistency with the blueprint. Run `git diff --check` and review the diff against the acceptance criteria.
+- Add focused tests for new behavior. Follow the [project verification requirements](README.md#development) for applicable fixtures and test data isolation.
+- For application changes, run [`scripts/check.sh`](scripts/check.sh) after setting up the prerequisites in the [project README](README.md#development). The pull request workflow runs the same script after installing the project toolchain and dependencies. Follow any additional verification requirements in the README.
+- For docs-only changes, check links, paths, commands, and consistency with the project’s technical specifications.
+- Run `git diff --check` and review the diff against the acceptance criteria.
 - Fix the cause of a failed check. Keep tests and lint, type, commitlint, and CI rules intact. If a check itself appears wrong, explain the problem and ask before changing it. Ask before changing CI workflows, secrets handling, or stored data formats unless the issue calls for it. Explain any new dependency in the PR.
 
 ## 4. Commit, push, and open the PR
 
-- Stage only files that belong to the issue. Copy the complete issue title verbatim into the first commit header. For later commits, use `type(scope): description #123` with the same issue number and a header of at most 100 characters. Release automation uses the `chore(main):` exception in [commitlint](.github/workflows/commitlint.config.mjs).
+- Stage only files that belong to the issue. Copy the complete issue title verbatim into the first commit header. For later commits, use `type(scope): description #123` with the same issue number and a header of at most 100 characters. Release automation uses the `chore(main):` exception in the commitlint configuration.
 - For UI changes, commit [screenshots](#ui-screenshots) on the issue branch. Push with `git push -u origin HEAD` and use the final pushed commit SHA for screenshot links.
 - Update the existing open PR for the issue branch. If there is none, open a PR against `main` with the exact issue title and the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Use `Closes #<issue-number>` to link it. Describe what changed, show the proof for each acceptance criterion, and flag details that need reviewer attention. List checks run, any omitted checks and why, remaining gaps, and deployment steps.
 - Watch required GitHub checks, fix failures, and update the PR evidence. If a check fails and you cannot fix it, leave the PR as a draft and explain the blocker. When the PR is ready for review and its required checks pass, complete the review handoff below.
 
 ### UI screenshots
 
-- Capture only what proves the acceptance criteria, using sample data or demo mode. Keep credentials, secrets, raw uploads, and private device IDs out of screenshots. Screenshots remain in Git history even if deleted later.
+- Capture only what proves the acceptance criteria, using sample data or demo mode. Keep credentials, secrets, raw user data, and private identifiers out of screenshots. Screenshots remain in Git history even if deleted later.
 - Save screenshots under [`docs/screenshots/`](docs/screenshots/) in a folder named for the issue number. Use a descriptive filename such as `docs/screenshots/123/dashboard.png`. Use `.jpg` for mostly photo or camera footage. Crop tightly and limit the long edge to 1600 px.
 - Commit screenshots on the issue branch, for example `docs(pr): add ui screenshots #123`. After the final push, run `git rev-parse HEAD` and embed each screenshot with the full commit SHA. Refresh the links if the branch is rebased or force-pushed before merge.
 
@@ -126,8 +128,8 @@ gh pr merge "$pr_number" --rebase --match-head-commit "$reviewed_head"
 
 ## GitHub releases
 
-[Release Please](.github/workflows/release-please.yml) runs on pushes to `main` and supports manual runs from `main` for retries. The [Node release configuration](release-please-config.json) tracks the single root package. The [version manifest](.release-please-manifest.json) records the version as part of each release PR. The workflow publishes GitHub releases for this private npm package.
+The release workflow runs on pushes to `main` and supports manual runs from `main` for retries. See the [project release instructions](README.md#releases) for the workflow and the files to verify.
 
 1. In the repository’s **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests** so the built-in token can open release PRs.
-2. After a releasable commit reaches `main`, review the generated PR. Check that `package.json`, both version fields in `package-lock.json`, the release manifest, and `CHANGELOG.md` agree. If GitHub shows **Approve workflows to run**, approve the checks on the release PR.
-3. Rebase and merge the release PR after review. Check that **Release Please** succeeds on `main` and that the GitHub release and `v<version>` tag appear.
+2. After a releasable commit reaches `main`, review the generated PR. Check that the version and changelog agree across the files listed in the project release instructions. If GitHub shows **Approve workflows to run**, approve the checks on the release PR.
+3. Rebase and merge the release PR after review. Check that the release workflow succeeds on `main` and that the GitHub release and `v<version>` tag appear.
