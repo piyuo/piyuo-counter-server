@@ -11,46 +11,52 @@ const receiptFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeS
 const byteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'byte' })
 
 export default async function Overview() {
-  const { devices, bytes } = await uploadedDevices()
+  const { devices, bytes, incomplete } = await uploadedDevices()
   const url = uploadUrl()
+  const retained = devices.reduce((count, device) => count + device.rows.length, 0)
   return (
     <>
       <section className="hero">
-        <h1>{devices.length ? 'Observation server' : 'Your traffic. Your server.'}</h1>
+        <h1>{devices.length || incomplete ? 'Observation server' : 'Your traffic. Your server.'}</h1>
         <p>Receive, store and explore Piyuo Counter observations on your own server.</p>
       </section>
 
       {config.demo && <DemoNotice />}
       {config.demo && !config.uploadToken && <p className="notice">Demo upload admission is disabled until the operator configures a bearer token.</p>}
 
+      {incomplete && <p className="notice">Some stored days could not be read. Device and observation summaries are incomplete.</p>}
+      {(devices.length > 0 || incomplete) && (
+        <div className="status-grid">
+          <div className="panel stat"><span>Devices</span><strong>{devices.length || !incomplete ? number(devices.length) : 'Unavailable'}</strong></div>
+          <div className="panel stat"><span>Retained observations</span><strong>{retained || !incomplete ? number(retained) : 'Unavailable'}</strong></div>
+          <div className="panel stat"><span>Committed file storage</span><strong>{bytes === null ? 'Unavailable' : byteFormat.format(bytes)}</strong></div>
+        </div>
+      )}
       {devices.length > 0 && (
-        <>
-          <div className="status-grid">
-            <div className="panel stat"><span>Devices</span><strong>{number(devices.length)}</strong></div>
-            <div className="panel stat"><span>Retained observations</span><strong>{number(devices.reduce((count, device) => count + device.rows.length, 0))}</strong></div>
-            <div className="panel stat"><span>Committed file storage</span><strong>{byteFormat.format(bytes)}</strong></div>
-          </div>
-          <section className="panel section-panel">
-            <h2>Devices</h2>
-            <ul className="device-list">
-              {devices.map(device => (
-                <li key={device.key}>
-                  <Link href={'/dashboard?' + new URLSearchParams({ device: device.key })}>
-                    <div><strong>{device.label}</strong><small>{[...new Set(device.rows.map(row => targetLabel[row.target]))].sort().join(', ')}</small></div>
-                    <div><strong>{number(device.rows.length)} observations</strong><small>Last receipt {device.receipt && receiptFormat.format(new Date(device.receipt)) + ' UTC'}</small></div>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
+        <section className="panel section-panel">
+          <h2>Devices</h2>
+          <ul className="device-list">
+            {devices.map(device => (
+              <li key={device.key}>
+                <Link href={'/dashboard?' + new URLSearchParams({ device: device.key })}>
+                  <div><strong>{device.label}</strong><small>{[...new Set(device.rows.map(row => targetLabel[row.target]))].sort().join(', ')}</small></div>
+                  <div>
+                    <strong>{device.rows.length ? number(device.rows.length) + (device.rows.length === 1 ? ' observation' : ' observations') : 'Observations unavailable'}</strong>
+                    {device.receipt && <small>Last receipt {receiptFormat.format(new Date(device.receipt))} UTC</small>}
+                    {!!device.unavailableDates?.length && <small>Summary incomplete</small>}
+                  </div>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="panel connection">
         <div className="section-heading">
-          <h2>{devices.length ? 'Connect Piyuo Counter' : 'Waiting for observations'}</h2>
-          {!devices.length && <p>No observation data has been received yet.</p>}
+          <h2>{devices.length || incomplete ? 'Connect Piyuo Counter' : 'Waiting for observations'}</h2>
+          {!devices.length && !incomplete && <p>No observation data has been received yet.</p>}
         </div>
         {url ? <CopyUrl url={url} /> : <p className="notice">Set <code>UPLOAD_ORIGIN</code> to the reachable server origin to display a copyable upload URL. Enter the full URL ending in <code>/api/upload</code> in Counter.</p>}
         <ol className="steps">

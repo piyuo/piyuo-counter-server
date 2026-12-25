@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { DashboardFilters, MetricControls } from '@/components/dashboard-filters'
 import { HourlyChart } from '@/components/charts/hourly-chart'
-import { DemoNotice, EmptyDashboard } from '@/components/states'
+import { DemoNotice, EmptyDashboard, UnavailableObservations } from '@/components/states'
 import { breakdown, hourlySeries, measurement, percentChange, visibleValue } from '@/lib/analytics/metrics'
 import { config } from '@/lib/config'
-import { comparisons, query, sampleDevices, selectDashboard, targetLabel, uploadedDevices, type Search } from '@/lib/insights/dashboard'
+import { comparisons, loadDashboard, targetLabel, type Search } from '@/lib/insights/dashboard'
 import { formatMetric, isEvent, metrics, missingSamples, number, observedTime, type Metric } from '@/lib/metric-display'
 import { clockLabel, parseCivil, slot } from '@/lib/observations/civil'
 
@@ -15,10 +15,7 @@ const cards: Metric[] = ['passBy', 'stagnant', 'dwellTimeMean', 'occupancyMean',
 const dayLabel = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' })
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
-  const search = await searchParams
-  const sample = query(search, 'source') === 'sample'
-  const devices = sample ? sampleDevices() : (await uploadedDevices()).devices
-  const selection = selectDashboard(devices, search, sample)
+  const { sample, devices, selection, incomplete } = await loadDashboard(await searchParams)
   return (
     <>
       <div className="page-heading">
@@ -27,16 +24,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {!sample && devices.length > 0 && <Link href="/dashboard?source=sample" className="button secondary">Explore sample data</Link>}
       </div>
       {config.demo && !sample && <DemoNotice />}
-      {selection ? <DashboardContent selection={selection} devices={devices} /> : <EmptyDashboard />}
+      {selection ? <DashboardContent selection={selection} devices={devices} /> : incomplete ? <UnavailableObservations /> : <EmptyDashboard />}
     </>
   )
 }
 
 function DashboardContent({ selection, devices }: {
-  selection: NonNullable<ReturnType<typeof selectDashboard>>
-  devices: ReturnType<typeof sampleDevices>
+  selection: NonNullable<Awaited<ReturnType<typeof loadDashboard>>['selection']>
+  devices: Awaited<ReturnType<typeof loadDashboard>>['devices']
 }) {
-  const { area, target, date, cutoff, primary, previous, metric, mode, comparison, comparisonDate, selections, url } = selection
+  const { area, target, date, cutoff, primary, previous, metric, mode, comparison, comparisonDate, selections, url, primaryUnavailable, comparisonUnavailable } = selection
   const hasComparison = comparison !== 'none'
   const chartMode = isEvent(metric) ? mode : 'count'
   const current = breakdown(primary, area)
@@ -56,6 +53,9 @@ function DashboardContent({ selection, devices }: {
   const labelDate = (value: string) => dayLabel.format(parseCivil(value)!)
   return (
     <>
+      {!!selection.device.unavailableDates?.length && (
+        <p className="notice">Some days for this device are unavailable. The date, target and area lists may be incomplete.</p>
+      )}
       <DashboardFilters
         key={new URLSearchParams(selections).toString()} selection={selections}
         devices={devices.map(device => [device.key, device.label])}
@@ -69,12 +69,13 @@ function DashboardContent({ selection, devices }: {
         </div>
         {hasComparison && (
           <p className="subtle">{comparisons[comparison]}{comparisonDate && ' · ' + labelDate(comparisonDate)}
-            {' · '}{observedTime(prior.coveredSeconds)} observed
-            {cutoff < 1440 && ' · Both dates use slots before ' + clockLabel(cutoff)}
+            {' · '}{comparisonUnavailable ? 'Unavailable' : primaryUnavailable ? 'Selected date unavailable' : observedTime(prior.coveredSeconds) + ' observed'}
+            {!primaryUnavailable && !comparisonUnavailable && cutoff < 1440 && ' · Both dates use slots before ' + clockLabel(cutoff)}
           </p>
         )}
       </section>
-      {current.areas.length === 0 && <section className="panel empty compact"><h2>No observations for this selection</h2><p>Choose another device, target, area or business date.</p></section>}
+      {primaryUnavailable && <UnavailableObservations selectedDay />}
+      {!primaryUnavailable && current.areas.length === 0 && <section className="panel empty compact"><h2>No observations for this selection</h2><p>Choose another device, target, area or business date.</p></section>}
       {current.areas.length > 0 && current.coveredSeconds === 0 && (
         <p className="notice">The selected observations have zero recorded coverage. Metric values are unavailable.</p>
       )}
@@ -107,7 +108,7 @@ function DashboardContent({ selection, devices }: {
           })}
         </div>
       )}
-      {(primary.length > 0 || previous.length > 0) && (
+      {!primaryUnavailable && (primary.length > 0 || previous.length > 0) && (
         <section className="panel section-panel chart-panel" id="hourly">
           <div className="section-heading split-heading">
             <div><h2>Hourly traffic</h2><p>{metrics[metric].label} · Business-local time</p></div>

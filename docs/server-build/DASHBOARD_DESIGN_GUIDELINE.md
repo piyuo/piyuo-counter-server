@@ -176,7 +176,7 @@ Enumerate all 12 five-minute slots for an hour, using display-only placeholders 
 | Missing samples | Dash and explanation, e.g. No completed visits |
 | Partial coverage | Show observed time and gaps; do not imply continuous monitoring |
 | Loading | Lightweight skeleton or loading text; preserve filter context |
-| Storage or parsing failure | Explicit error and retry action; never masquerade as empty data |
+| Storage or parsing failure | Show an unreadable selected day or comparison as unavailable. Mark Overview summaries and affected filter choices as incomplete, keep healthy days navigable, and offer a retry for unavailable selections. |
 
 Sample data must never silently replace an empty uploaded-data selection.
 
