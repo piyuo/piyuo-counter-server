@@ -42,6 +42,24 @@ find_issue_branch() {
         end'
 }
 
+# Stops if the maintainer's (main) worktree is already on the issue branch.
+# Without a resolved branch, any "<issue>-*" branch counts.
+check_maintainer_checkout() {
+    local issue="$1" branch="$2" primary current
+    IFS= read -r -d '' primary < <(git worktree list --porcelain -z)
+    primary=${primary#worktree }
+    current=$(git -C "$primary" symbolic-ref --quiet HEAD || true)
+    current=${current#refs/heads/}
+    if [[ -n "$branch" ]]; then
+        [[ "$current" == "$branch" ]] || return 0
+    else
+        [[ "$current" == "$issue"-* ]] || return 0
+    fi
+    printf "Issue branch %s is checked out in the maintainer's checkout. Work there: %s\n" \
+        "$current" "$primary" >&2
+    return 1
+}
+
 main() {
     local issue="${1:-}"
     if [[ ! "$issue" =~ ^[1-9][0-9]*$ || $# -gt 2 ]]; then
@@ -51,9 +69,20 @@ main() {
 
     local branch
     branch=$(find_issue_branch "$issue")
+    # Must run before any fetch or GitHub edit.
+    check_maintainer_checkout "$issue" "$branch"
     if [[ -z "$branch" ]]; then
-        # Without --name, GitHub uses the issue number and slugified title.
-        gh issue develop "$issue" --base main >/dev/null
+        local title slug
+        title=$(gh issue view "$issue" --json title --jq '.title')
+        title=${title%" #$issue"}
+        slug=$(printf '%s\n' "$title" |
+            LC_ALL=C tr '[:upper:]' '[:lower:]' |
+            LC_ALL=C sed -E 's/[^a-z0-9]+/-/g; s/^-//; s/-$//')
+        if [[ -z "$slug" ]]; then
+            printf 'Could not derive a branch name from the title of issue #%s.\n' "$issue" >&2
+            return 1
+        fi
+        gh issue develop "$issue" --base main --name "$issue-$slug" >/dev/null
         branch=$(find_issue_branch "$issue")
         if [[ -z "$branch" ]]; then
             printf 'Could not find the new branch for issue #%s.\n' "$issue" >&2
