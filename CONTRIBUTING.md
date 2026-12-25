@@ -2,6 +2,8 @@
 
 Coding agents do the implementation. The maintainer reviews and authorizes the merge. Start with [AGENTS.md](AGENTS.md), the [project README](README.md), and the [build blueprint](docs/server-build/README.md). Keep each change focused on one issue and its acceptance criteria.
 
+When multiple agents participate, the lead agent owns the full contribution lifecycle. Independent agent review supplements the required checks and maintainer review.
+
 ## Checklist
 
 Read the linked section before starting each step.
