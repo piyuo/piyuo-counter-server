@@ -42,6 +42,16 @@ Demo observations expire seven days from first receipt. Cleanup occurs at startu
 
 ## Development
 
-Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. The Vitest suite uses the Dart-generated compatibility JSON and temporary filesystem storage. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and the [technical build guide](docs/server-build/README.md) for the protocol, filesystem rules, calculations and dashboard scope.
+Use Node.js 24 LTS and npm. Install the locked dependencies with `npm ci` from the repository root, then run `./scripts/check.sh`. From another directory, invoke the script using a path to the checkout. The script runs tests, lint, type checking, and the production build. It attempts all four checks and exits nonzero if any fails.
+
+The [Application Checks workflow](.github/workflows/application-checks.yml) installs Node.js 24 and the locked dependencies, then runs the same script on pull requests to `main`. GitHub reports the result on the pull request. The check is informational until the maintainer makes it required in GitHub branch rules.
+
+Add focused Vitest tests for new behavior. Use the [Dart-generated compatibility fixtures](docs/server-build/fixtures/README.md) for contract and metric checks and a temporary `DATA_DIR` for filesystem integration tests. See the [technical build guide](docs/server-build/README.md) for the protocol, filesystem rules, calculations, and dashboard scope. Follow the [contribution workflow](CONTRIBUTING.md) for issue setup, verification, and review.
 
 The included smoke test uses synthetic observations. Confirm a real Counter upload before claiming device integration.
+
+## Releases
+
+[Release Please](.github/workflows/release-please.yml) publishes GitHub releases for this private npm package. The [Node release configuration](release-please-config.json) tracks the single root package and the [version manifest](.release-please-manifest.json) records its version. When reviewing a release PR, check that the version in `package.json`, both version fields in `package-lock.json`, the version manifest, and `CHANGELOG.md` agree.
+
+Release automation uses the `chore(main):` exception in the [commitlint configuration](.github/workflows/commitlint.config.mjs). Follow the [release workflow](CONTRIBUTING.md#github-releases) for repository settings, release PR review, and verification after merging.
