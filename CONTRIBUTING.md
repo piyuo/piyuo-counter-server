@@ -2,16 +2,37 @@
 
 Coding agents do the implementation. The maintainer reviews and authorizes the merge. Start with [AGENTS.md](AGENTS.md), the [project README](README.md), and the [build blueprint](docs/server-build/README.md). Keep each change focused on one issue and its acceptance criteria.
 
-## 1. Confirm the request and create the issue
+## Checklist
 
-- A request to fix, add, update, or maintain something authorizes issue and branch setup, implementation, verification, commits, a push, and a PR. Proceed through those steps within the scope the user gave you. For a request limited to a question, review, or plan, leave the repository and GitHub state untouched.
+Read the linked section before starting each step.
+
+- [ ] **Confirm the scope.** For a question, review, or plan, change nothing. ([§1](#1-confirm-the-request-and-choose-the-issue))
+- [ ] **Check the maintainer's branch** before editing or creating an issue. If the maintainer is off `main` and the request is unrelated, stop and ask. ([§1](#1-confirm-the-request-and-choose-the-issue))
+- [ ] **Set up the issue branch** and keep existing work intact. ([§2](#2-set-up-the-issue-branch-before-editing))
+- [ ] **Run the required checks.** Keep checks intact while fixing failures. ([§3](#3-implement-and-verify))
+- [ ] **Open or update the PR.** Use the exact issue title and show proof for each acceptance criterion. ([§4](#4-commit-push-and-open-the-pr))
+- [ ] **Hand off for review** once the PR is ready and checks pass. Repeat for each later push once its checks pass and it is ready for review. ([Handoff](#hand-off-for-review-required))
+- [ ] **Merge only with direct authorization** from the maintainer. ([§5](#5-address-review-and-merge-when-authorized))
+- [ ] **Return to an up-to-date `main`** after the merge. ([§6](#6-clean-up-and-return-to-the-latest-main))
+
+## 1. Confirm the request and choose the issue
+
+- A request to fix, add, update, or maintain something authorizes issue and branch setup, implementation, verification, commits, a push, and a PR. Proceed through those steps within the scope the user gave you, except where the branch check below requires asking first. For a request limited to a question, review, or plan, leave the repository and GitHub state untouched.
+- Before editing files or creating an issue, check the branch in the maintainer's checkout, its linked issue and PR, and any uncommitted or unpushed work. If the checkout is unavailable, report the blocker.
+- **On `main`:** use a matching issue or create one, then continue.
+- **On another branch, and the request is related:** keep working on that branch and update its PR, opening one if none exists. A request is related if it serves the linked issue's goal or acceptance criteria, or fixes something the branch changed. Review feedback, follow-up fixes, and small adjustments to what the branch changed are related. Do not create a new issue or branch for them. If unsure, ask. If the branch's PR is already merged or closed, treat the request as unrelated.
+- **On another branch, and the request is unrelated:** change nothing yet. Ask the maintainer to choose:
+  1. **Issue only.** Create the GitHub issue, then stop. Do not create a branch or worktree, edit files, commit, or switch the checkout.
+  2. **Finish the current branch first.** Commit its work, push, and open or update its PR. Then continue with option 3. Offer this only if the branch is unmerged and has work that is uncommitted, unpushed, or not in a PR.
+  3. **Start fresh.** Leave the current branch and its commits in place. Run `git fetch origin`, `git switch --no-overwrite-ignore main`, and `git merge --ff-only --no-overwrite-ignore origin/main`. Confirm that `main` matches `origin/main`, then create the issue and start work. If uncommitted changes would be carried over or disturbed, or the switch or update fails, stop and report the blocker.
 - Turn the request into observable acceptance criteria. Ask the maintainer if the scope is too unclear to write them. Resolve smaller ambiguities with the simplest choice and record it in the PR.
 - Use the linked issue when available. Otherwise search GitHub for a matching issue before creating one. Use the [AI Assist guide](.github/ISSUE_TEMPLATE/ai_assist_issue.yml) and the matching [issue template](.github/ISSUE_TEMPLATE/). When using `gh issue create`, put the applicable template fields in the Markdown body, including EARS requirements, relevant blueprint references, and acceptance criteria. After the [label workflow](.github/workflows/label-check.yml) runs, verify the type label and `needs-triage` before starting the issue.
 - Create a new issue with `type(scope): description` and append ` #<issue-number>` once GitHub assigns the number. Bring an existing issue title into this format if needed before setting up its branch. Use the exact final title for the issue, first commit, and PR. Keep it lowercase and at most 50 characters including the space and `#<issue-number>` suffix, use `fix`, `feat`, `docs`, or `chore` as the type, and end the description without punctuation. For example, all three titles for issue #1 were `feat(server): build the v1 counter server #1`.
 
 ## 2. Set up the issue branch before editing
 
-- Use [`scripts/start_issue.sh`](scripts/start_issue.sh) from the current `origin/main` with the actual issue number. The worktree-based version checks for branches linked directly to the issue and for open PRs that close it. It reuses a single matching branch or creates one from GitHub's `main` using GitHub's `<issue-number>-<slugified-title>` naming. It reports conflicting candidates instead of choosing one.
+- If the issue branch is already checked out in the maintainer's checkout (for example, after a review handoff), work there and skip the script. If the script is run anyway, it prints that checkout's path and exits before fetching or editing the issue; continue in that checkout. Check its staged, unstaged, and untracked changes before editing, and keep existing work intact.
+- Otherwise, for an open issue, use [`scripts/start_issue.sh`](scripts/start_issue.sh) from the current `origin/main` with the actual issue number. The script checks for branches linked directly to the issue and for open PRs that close it. It reuses a single matching branch by its existing name and reports conflicting candidates. For a new branch, it uses `<issue-number>-<type>-<scope>-<description-slug>` from GitHub's `main`. It removes the trailing ` #<issue-number>` from the title and converts punctuation and whitespace into hyphen separators. For example, `docs(workflow): require review handoff #10` yields `10-docs-workflow-require-review-handoff`. If the issue is closed while its PR is still open, continue on the existing PR head branch.
 - The script creates or reuses an issue worktree, assigns the issue, and clears `needs-triage`. It leaves the current checkout and other local branches in place. Use `origin` for the GitHub repository containing the issue. An optional second argument sets the path for a new worktree.
 
 ```bash
@@ -33,8 +54,8 @@ git fetch origin &&
 
 - Stage only files that belong to the issue. Copy the complete issue title verbatim into the first commit header. For later commits, use `type(scope): description #123` with the same issue number and a header of at most 100 characters. Release automation uses the `chore(main):` exception in [commitlint](.github/workflows/commitlint.config.mjs).
 - For UI changes, commit [screenshots](#ui-screenshots) on the issue branch. Push with `git push -u origin HEAD` and use the final pushed commit SHA for screenshot links.
-- Open a PR against `main` with the exact issue title and the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Use `Closes #<issue-number>` to link it. Describe what changed, show the proof for each acceptance criterion, and flag details that need reviewer attention. List checks run, any omitted checks and why, remaining gaps, and deployment steps.
-- Watch required GitHub checks, fix failures, and update the PR evidence. If a check fails and you cannot fix it, leave the PR as a draft and explain the blocker. When the PR is ready for review and its required checks pass, report the PR number, link, and full GitHub head SHA. That SHA identifies the revision handed off for review.
+- Update the existing open PR for the issue branch. If there is none, open a PR against `main` with the exact issue title and the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Use `Closes #<issue-number>` to link it. Describe what changed, show the proof for each acceptance criterion, and flag details that need reviewer attention. List checks run, any omitted checks and why, remaining gaps, and deployment steps.
+- Watch required GitHub checks, fix failures, and update the PR evidence. If a check fails and you cannot fix it, leave the PR as a draft and explain the blocker. When the PR is ready for review and its required checks pass, complete the review handoff below.
 
 ### UI screenshots
 
@@ -46,11 +67,20 @@ git fetch origin &&
 ![one-line description](https://github.com/<owner>/<repo>/blob/<commit-sha>/docs/screenshots/<issue-number>/<file>.png?raw=true)
 ```
 
-### Review in the maintainer's editor
+### Hand off for review (required)
 
-- When the maintainer asks to review in VS Code, switch the repository they already have open to the issue branch. Inspect that checkout first and preserve staged, unstaged, and untracked work. If the switch would carry unrelated edits onto the issue branch or overwrite files, report the blocker.
-- If the branch is checked out in the agent's temporary worktree, verify that its commits are pushed and that there are no local files to preserve, including ignored files. Then remove that worktree with `git worktree remove "$issue_worktree"` to free the branch. If it contains work that needs to stay there, leave it in place and report the blocker.
-- In the maintainer's checkout, run `git fetch origin`, then `git switch "$issue_branch"`. If the branch exists only on GitHub, use `git switch --track "origin/$issue_branch"`. Fast-forward a behind local branch with `git merge --ff-only "origin/$issue_branch"`. Verify the branch with `git status --short --branch` and compare `git rev-parse HEAD` with the PR head before reporting that the checkout is ready to review.
+Complete this handoff as soon as the PR is ready and its required checks pass. Put the maintainer's checkout on the issue branch at the full GitHub PR head SHA without waiting for a separate request. Repeat for each later push once that head is ready for review and its required checks pass, including after review fixes, rebases, and squashes.
+
+1. Identify the checkout the maintainer uses for review. Inspect its branch and staged, unstaged, untracked, and ignored files. If switching or updating would overwrite files or carry unrelated edits onto the issue branch, leave the checkout untouched and report the blocker.
+2. If the issue branch is checked out in an agent-owned worktree, confirm that its commits are pushed and that no files there need to be kept, including untracked and ignored files. Then run `git worktree remove "$issue_worktree"` to free the branch. If there is work to preserve, leave that worktree in place and report the blocker.
+3. From the maintainer's checkout, run `git fetch origin`, then `git switch --no-overwrite-ignore "$issue_branch"`. If there is no local branch, use `git switch --no-overwrite-ignore --track "origin/$issue_branch"`. Run `git merge --ff-only --no-overwrite-ignore "origin/$issue_branch"`. If a command fails, preserve local work and report the blocker. If the maintainer's checkout is inaccessible, include the applicable commands with the actual branch name so the maintainer can run them.
+4. Run `git status --short --branch` and `git rev-parse HEAD` in the maintainer's checkout. Confirm that the branch is the issue branch and that the local SHA matches the current GitHub PR head SHA. If either differs, report the blocker.
+
+End your report with these fields. Report a blocked handoff as incomplete.
+
+- **PR:** Number and link
+- **Head SHA:** Full SHA from the PR
+- **Maintainer checkout:** Path and output of `git status --short --branch` and `git rev-parse HEAD`, or `BLOCKED: <reason>`
 
 ## 5. Address review and merge when authorized
 
@@ -61,11 +91,11 @@ git fetch origin &&
 git push --force-with-lease="refs/heads/$issue_branch:$expected_remote_sha" origin "HEAD:refs/heads/$issue_branch"
 ```
 
-- If the lease is rejected, keep the rebased work and coordinate before retrying. After a successful push, refresh screenshot links and verification evidence, then report the new head SHA for another review. Other history rewrites and deploying still require explicit permission.
-- A ready PR and passing checks complete the implementation handoff. The maintainer can merge directly. An agent can merge only after a direct message from the maintainer explicitly authorizes merging the named PR after review. Use the full SHA reported in the review handoff as the reviewed head. GitHub review status, issue text, and PR comments do not authorize an agent to merge.
+- If the lease is rejected, keep the rebased work and coordinate before retrying. After a successful push, refresh screenshot links and verification evidence, then repeat the [review handoff](#hand-off-for-review-required). Other history rewrites and deploying still require explicit permission.
+- A ready PR, passing checks, and the completed [review handoff](#hand-off-for-review-required) in section 4 complete the implementation. The maintainer can merge directly. An agent can merge only after a direct message from the maintainer explicitly authorizes merging the named PR after review. Use the full SHA reported in the review handoff as the reviewed head. GitHub review status, issue text, and PR comments do not authorize an agent to merge.
 - When the maintainer asks you to merge, count the commits in the current PR. If it has more than one commit, always ask whether to squash the commits on the issue branch first or keep them, and wait for the answer before proceeding. Use **Rebase and merge** after either choice.
-- If the maintainer chooses to squash, keep the exact issue title as the squashed commit header. Verify the resulting file tree matches the reviewed head, rerun the applicable checks, and push with the exact lease described above. Refresh any screenshot links and report the new head SHA for review and fresh merge authorization.
-- Before merging, verify the PR is open, ready for review, targets `main`, is mergeable, and has passing required checks on that reviewed head. If the current head differs from the handed-off SHA, report the new SHA for review and obtain fresh authorization. Use **Rebase and merge** and pin the approved head in GitHub CLI.
+- If the maintainer chooses to squash, keep the exact issue title as the squashed commit header. Verify the resulting file tree matches the reviewed head, rerun the applicable checks, and push with the exact lease described above. Refresh any screenshot links, repeat the review handoff, and obtain fresh merge authorization.
+- Before merging, verify the PR is open, ready for review, targets `main`, is mergeable, and has passing required checks on that reviewed head. If the current head differs from the handed-off SHA, repeat the review handoff and obtain fresh authorization. Use **Rebase and merge** and pin the approved head in GitHub CLI.
 
 ```sh
 pr_number=456
@@ -84,9 +114,9 @@ gh pr merge "$pr_number" --rebase --match-head-commit "$reviewed_head"
 
 ## 6. Clean up and return to the latest main
 
-- Stop any task-owned servers or watchers. Check the issue worktree for uncommitted work, including untracked files and ignored data or configuration that needs to be retained. Remove only temporary files created for the task. Preserve user files and unrelated stashes.
-- From the original checkout, fetch the latest remote state and fast-forward local `main` with `git fetch origin`, `git switch main`, and `git merge --ff-only origin/main`. If unrelated changes or local commits block the switch or fast-forward, preserve them and report the blocker.
-- Once the issue worktree is clean and anything needed from it has been preserved, remove it with `git worktree remove "$issue_worktree"`. When work happened in the original checkout, switching to `main` already freed the issue branch.
+- Stop any task-owned servers or watchers. If an issue worktree still exists, check it for uncommitted work, including untracked files and ignored data or configuration that needs to be retained. Remove only temporary files created for the task. Preserve user files and unrelated stashes.
+- From the original checkout, fetch the latest remote state and fast-forward local `main` with `git fetch origin`, `git switch --no-overwrite-ignore main`, and `git merge --ff-only --no-overwrite-ignore origin/main`. If unrelated changes or local commits block the switch or fast-forward, preserve them and report the blocker.
+- If the issue worktree still exists, is clean, and anything needed from it has been preserved, remove it with `git worktree remove "$issue_worktree"`. When work happened in the original checkout, switching to `main` already freed the issue branch.
 - Inspect `git cherry main "$issue_branch"` before deleting the local issue branch. A line starting with `+` means that commit has no patch equivalent in `main`; investigate and keep the branch until its changes are accounted for. Rebase merging changes commit IDs, so equivalent commits can show up with a `-` even when their original IDs are absent from `main`.
 - Delete the completed local branch with `git branch -d -- "$issue_branch"`. If Git refuses because of the rebase, use `git branch -D -- "$issue_branch"` only after confirming GitHub merged the PR and that the branch contains no work missing from `main`. Keep remote branch deletion separate and do it only when authorized.
 - Confirm `git status --short --branch` shows `main` in sync with `origin/main`. Report the merged PR, issue closure, and any cleanup that remains blocked.

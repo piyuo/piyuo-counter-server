@@ -30,13 +30,13 @@ Use one Node.js writer per `DATA_DIR` on a persistent, writable volume. The serv
 
 For production, run `npm run build` and `npm start`. Keep the storage volume outside public assets and Git. The default `./data` is ignored. Put confidential deployments behind HTTPS and an authorized private read boundary. Write admission is configured separately.
 
-| Environment variable | Default | Purpose |
-| --- | --- | --- |
-| `DATA_DIR` | `./data` | Private persistent storage root |
-| `UPLOAD_ORIGIN` | Unset | Reachable HTTP or HTTPS origin used for the Overview upload URL |
-| `PIYUO_UPLOAD_TOKEN` | Unset | Optional bearer credential for private writes, required to admit demo writes |
-| `DEMO_MODE` | `false` | Public projections, seven-day viewing retention, global admission budget and 100 MB committed storage cap. Use a separate volume from private data. |
-| `PRIVATE_RAW_INSPECTION` | `false` | Enable reconstructed observation JSON behind an authorized private read boundary. Sample JSON is always available and demo upload JSON is never rendered. |
+| Environment variable     | Default  | Purpose                                                                                                                                                   |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_DIR`               | `./data` | Private persistent storage root                                                                                                                           |
+| `UPLOAD_ORIGIN`          | Unset    | Reachable HTTP or HTTPS origin used for the Overview upload URL                                                                                           |
+| `PIYUO_UPLOAD_TOKEN`     | Unset    | Optional bearer credential for private writes, required to admit demo writes                                                                              |
+| `DEMO_MODE`              | `false`  | Public projections, seven-day viewing retention, global admission budget and 100 MB committed storage cap. Use a separate volume from private data.       |
+| `PRIVATE_RAW_INSPECTION` | `false`  | Enable reconstructed observation JSON behind an authorized private read boundary. Sample JSON is always available and demo upload JSON is never rendered. |
 
 Demo observations expire seven days from first receipt. Cleanup occurs at startup and during uploads. A retry preserves the original expiry while a slot is retained. Confirm admission, data access, contact/deletion handling, the deployment origin and the license with the owner before publishing a public demo.
 
