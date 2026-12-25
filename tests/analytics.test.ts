@@ -10,8 +10,9 @@ import completeDay from '@/docs/server-build/fixtures/complete-day.upload.json'
 import completeExpected from '@/docs/server-build/fixtures/complete-day.expected.json'
 import { calendarRollup, fiveMinuteSlots, inWindow } from '@/lib/analytics/aggregation'
 import { breakdown, detailValue, hourlySeries, measurement, percentChange, visibleValue } from '@/lib/analytics/metrics'
-import { parseCivil, shiftDate, slot } from '@/lib/observations/civil'
-import { isEvent, metrics, type Metric } from '@/lib/metric-display'
+import { createUploadHandler } from '@/lib/observations/receive'
+import { businessDate, parseCivil, shiftDate, slot } from '@/lib/observations/civil'
+import { formatChange, formatMetric, isEvent, metrics, type Metric, type MetricValue } from '@/lib/metric-display'
 import { loadDashboard, sampleDevices, selectDashboard } from '@/lib/insights/dashboard'
 import { ObservationStore } from '@/lib/storage/filesystem'
 
@@ -32,7 +33,7 @@ function serialized(row: ReturnType<typeof calendarRollup>) {
   }
 }
 
-function close(actual: number | null, expected: number | null) {
+function close(actual: MetricValue, expected: number | null) {
   if (expected === null) expect(actual).toBeNull()
   else expect(actual).toBeCloseTo(expected, 9)
 }
@@ -116,8 +117,8 @@ describe('Dart compatibility', () => {
   it('distinguishes a measured zero from unsampled maxima', () => {
     const zeros = parseRows(fixtures.analytics.find(item => item.id === 'zero-recorded-traffic')!.observations)
     const data = breakdown(zeros, 0)
-    expect(visibleValue(data, 'passBy', 'rate')).toBe(0)
-    expect(visibleValue(data, 'dwellTimeMax', 'count')).toBeNull()
+    expect(visibleValue(measurement(data, 'passBy'), 'rate')).toBe(0)
+    expect(visibleValue(measurement(data, 'dwellTimeMax'), 'count')).toBeNull()
     expect(measurement(data, 'dwellTimeMax').value).toBe(0)
   })
 })
@@ -175,8 +176,8 @@ it.each([
     const priorTotals = breakdown(previous, area)
     expect(currentTotals.coveredSeconds).toBe(480)
     expect(priorTotals.coveredSeconds).toBe(180)
-    expect(visibleValue(currentTotals, metric, mode)).toBe(10)
-    expect(visibleValue(priorTotals, metric, mode)).toBe(3)
+    expect(visibleValue(measurement(currentTotals, metric), mode)).toBe(10)
+    expect(visibleValue(measurement(priorTotals, metric), mode)).toBe(3)
 
     const series = hourlySeries(primary, previous, area, metric, mode)
     expect(series.slice(7, 11)).toEqual([
@@ -188,4 +189,102 @@ it.each([
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+describe('Numeric bounds', () => {
+  const limit = Number.MAX_SAFE_INTEGER
+  const upload = uploadSchema.parse(normal)
+  const source = upload.observations[0]
+
+  function row(passBy: number, minute = 0, hour = 9) {
+    return {
+      ...source, hour, minute, coveredSeconds: 225,
+      areas: source.areas.map(area => area.areaId === 0 ? { ...area, passBy, stagnant: 0 } : area),
+    }
+  }
+
+  it('accepts the exact bound and catches fractional overflow hidden by binary64 rounding', () => {
+    const exact = [row(limit - 1), row(1, 5)]
+    expect(calendarRollup(exact, 'hour').areas[0].passBy).toBe(limit)
+    expect(measurement(breakdown(exact, 0), 'passBy')).toMatchObject({ recorded: limit, value: 'unavailable' })
+    const overflow = [...exact, row(0.25, 10)]
+    expect(() => calendarRollup(overflow, 'hour')).toThrow('Observation total exceeds safe numeric range')
+    expect(measurement(breakdown(overflow, 0), 'passBy')).toMatchObject({ recorded: 'unavailable', value: 'unavailable' })
+    expect(calendarRollup([row(limit - 1), row(0.75, 5), row(0.25, 10)], 'hour').areas[0].passBy).toBe(limit)
+    expect(uploadSchema.safeParse({ ...upload, observations: [row(limit + 1)] }).success).toBe(false)
+  })
+
+  it('limits rates and percentage magnitudes while preserving count and display precision', () => {
+    const measured = measurement(breakdown([row(562_949_953_421_311.5)], 0), 'passBy')
+    expect(measured.value).toBe(9_007_199_254_740_983)
+    expect(measurement(breakdown([row(limit / 16 + 1)], 0), 'passBy').value).toBe('unavailable')
+    expect(percentChange(2, 0.5)).toBe(3)
+    expect(percentChange(limit, 1)).toBe('unavailable')
+    expect(percentChange(1, Number.MIN_VALUE)).toBe('unavailable')
+    expect(formatChange(percentChange(limit, 1)!)).toBe('Unavailable')
+    expect(formatChange(percentChange(4, 3)!)).toBe('+33.3%')
+    expect(formatMetric(measured.value, 'passBy', 'people', 'rate')).toBe('9,007,199,254,740,983 /hr')
+    expect(formatMetric('unavailable', 'passBy', 'people', 'count')).toBe('Unavailable')
+    expect(formatMetric(null, 'passBy', 'people', 'count')).toBe('—')
+    expect(formatMetric(0, 'passBy', 'people', 'count')).toBe('0')
+  })
+
+  it('preserves peaks when a mean cannot use its sample total or numerator', () => {
+    const largeOccupancy = (observation: ReturnType<typeof row>) => ({
+      ...observation,
+      areas: observation.areas.map(area => ({
+        ...area, occupancySampleCount: limit, occupancyMax: 4, dwellSumSeconds: limit, dwellSampleCount: 1,
+        dwellHistogram: [1, 0, 0, 0, 0, 0, 0, 0], dwellMaxSeconds: 60,
+      })),
+    })
+    const data = breakdown([largeOccupancy(row(0)), largeOccupancy(row(0, 5))], 0)
+    expect(measurement(data, 'occupancyMean').value).toBe('unavailable')
+    expect(measurement(data, 'dwellTimeMean').value).toBe('unavailable')
+    expect(visibleValue(measurement(data, 'occupancyMax'), 'count')).toBe(4)
+    expect(visibleValue(measurement(data, 'dwellTimeMax'), 'count')).toBe(60)
+  })
+
+  it.each(['one upload', 'separate uploads'])('loads existing rows crossing the bound in %s', async scenario => {
+    const root = await mkdtemp(path.join(tmpdir(), 'piyuo-numeric-range-'))
+    try {
+      const date = businessDate(source)
+      const post = createUploadHandler(new ObservationStore(root, false), { demo: false, uploadToken: '' })
+      const send = (observations: typeof upload.observations) => post(new Request('http://localhost/api/upload', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...upload, observations }),
+      }))
+      const first = row(limit)
+      const next = row(0.25, 5)
+      const zero = row(0, 0, 10)
+      if (scenario === 'separate uploads') {
+        expect((await send([first])).status).toBe(200)
+        expect((await send([next, zero])).status).toBe(200)
+      } else {
+        expect((await send([first, next, zero])).status).toBe(200)
+      }
+      const search = { device: upload.deviceId, target: source.target, date }
+      const reopened = new ObservationStore(root, false)
+      const { selection, incomplete } = await loadDashboard(search, false, reopened, false)
+      const { selection: detail } = await loadDashboard(search, true, reopened, false)
+      expect(incomplete).toBe(false)
+      expect(selection?.primary).toEqual([first, next, zero])
+      expect(detail?.primary).toEqual(selection?.primary)
+
+      const primary = selection!.primary
+      const comparison = [row(1), row(1, 0, 10)]
+      const series = hourlySeries(primary, comparison, 0, 'passBy', 'count')
+      expect(series[9]).toMatchObject({ primary: 'unavailable', comparison: 1, records: 2 })
+      expect(series[10]).toMatchObject({ primary: 0, comparison: 1, records: 1 })
+      expect(series[11]).toMatchObject({ primary: null, comparison: null, records: 0 })
+      expect(hourlySeries(comparison, primary, 0, 'passBy', 'count')[9]).toMatchObject({
+        primary: 1, comparison: 'unavailable',
+      })
+      expect(percentChange(series[9].primary, series[9].comparison)).toBe('unavailable')
+      expect(percentChange(series[10].primary, series[10].comparison)).toBe(-1)
+      expect(measurement(breakdown(primary, 0), 'stagnant').recorded).toBe(0)
+      expect(detailValue(detail!.primary[0], 0, 'passBy')).toBe(limit)
+      expect(detailValue(detail!.primary[1], 0, 'passBy')).toBe(0.25)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })

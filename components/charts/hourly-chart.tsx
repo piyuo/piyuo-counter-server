@@ -2,12 +2,12 @@
 
 import { useRouter } from 'next/navigation'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatMetric, metrics, number, observedTime, type Metric } from '@/lib/metric-display'
+import { formatMetric, metrics, number, observedTime, type Metric, type MetricValue } from '@/lib/metric-display'
 
 export type HourPoint = {
   hour: string
-  primary: number | null
-  comparison: number | null
+  primary: MetricValue
+  comparison: MetricValue
   primarySeconds: number
   comparisonSeconds: number
   detail: string | null
@@ -17,6 +17,11 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
   points: HourPoint[]; metric: Metric; mode: 'rate' | 'count'; target: string; comparisonLabel?: string
 }) {
   const router = useRouter()
+  const chartData = points.map(point => ({
+    ...point,
+    primary: typeof point.primary === 'number' ? point.primary : null,
+    comparison: typeof point.comparison === 'number' ? point.comparison : null,
+  }))
   const zeroMarker = (value: number | null | undefined) => value === 0 ? 3 : 0
   const units = metrics[metric].kind === 'event'
     ? mode === 'rate' ? 'Events / hour' : 'Recorded events'
@@ -32,7 +37,7 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
       </div>
       <div className="chart-wrap" aria-label={metrics[metric].label + ' by civil hour'}>
         <ResponsiveContainer minWidth={0} width="100%" height="100%" initialDimension={{ width: 900, height: 296 }}>
-          <BarChart data={points} margin={{ top: 12, right: 4, bottom: 4, left: 0 }} barGap={3}>
+          <BarChart data={chartData} margin={{ top: 12, right: 4, bottom: 4, left: 0 }} barGap={3}>
             <defs>
               <pattern id="comparison-fill" width="5" height="5" patternUnits="userSpaceOnUse">
                 <rect width="5" height="5" fill="#e1e6ee" />

@@ -12,6 +12,7 @@ export const metrics = {
 } as const
 
 export type Metric = keyof typeof metrics
+export type MetricValue = number | null | 'unavailable'
 export type EventMetric = { [Key in Metric]: typeof metrics[Key]['kind'] extends 'event' ? Key : never }[Metric]
 export const eventMetrics = ['passBy', 'stagnant', 'entry', 'exit', 'appear', 'disappear'] as const
 
@@ -38,8 +39,9 @@ export function observedTime(seconds: number) {
   return seconds < 60 ? number(seconds) + ' s' : number(Math.round(seconds / 60)) + ' min'
 }
 
-export function formatMetric(value: number | null, metric: Metric, target: string, mode: 'rate' | 'count') {
+export function formatMetric(value: MetricValue, metric: Metric, target: string, mode: 'rate' | 'count') {
   if (value === null) return '—'
+  if (value === 'unavailable') return 'Unavailable'
   const kind = metrics[metric].kind
   if (kind === 'dwell') return duration(value)
   if (kind === 'occupancy') {
@@ -51,4 +53,10 @@ export function formatMetric(value: number | null, metric: Metric, target: strin
 
 export function missingSamples(metric: Metric) {
   return metrics[metric].kind === 'occupancy' ? 'No occupancy samples' : 'No completed visits'
+}
+
+const percentFormat = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
+
+export function formatChange(value: Exclude<MetricValue, null>) {
+  return value === 'unavailable' ? 'Unavailable' : percentFormat.format(value)
 }

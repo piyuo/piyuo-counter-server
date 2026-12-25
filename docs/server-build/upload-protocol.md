@@ -97,7 +97,7 @@ Count the bytes of the complete serialized JSON you send, including the device I
 | `frameCount` | required nonnegative integer, no default | Processed frames in the window. Add. |
 | `isWeekend` | optional boolean, Dart null means derive | Explicit category override. When omitted derive from business date (Saturday/Sunday). Profile generation preserves the class. Ordinary rollups do not sum overrides. |
 
-Each area is an object with every field in the following table emitted and required, all non-null. Every numeric field is finite and nonnegative. Metrics default to 0 on absent/null input to the Dart model, except the histogram defaults to eight zeros. ID and name have no reader default. Event counters and `confidenceSum` are written rounded to two decimals and may serialize as integer JSON numbers. A compatible reader accepts numeric doubles. Do not use an exact floating-point `multipleOf: 0.01` test. The JavaScript ingestion contract bounds integer inputs to safe integers. Check numeric safety when adding stored inputs as well.
+Each area is an object with every field in the following table emitted and required, all non-null. Every numeric field is finite and nonnegative. Metrics default to 0 on absent/null input to the Dart model, except the histogram defaults to eight zeros. ID and name have no reader default. Event counters and `confidenceSum` are written rounded to two decimals and may serialize as integer JSON numbers. A compatible reader accepts numeric doubles. Do not use an exact floating-point `multipleOf: 0.01` test. See [numeric limits and availability](analytics.md#numeric-limits-and-availability) for the row bounds, stored precision, and aggregation policy.
 
 | Area field | Type | Unit, meaning and rollup |
 |---|---|---|

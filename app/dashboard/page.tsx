@@ -5,7 +5,7 @@ import { DemoNotice, EmptyDashboard, UnavailableObservations } from '@/component
 import { breakdown, hourlySeries, measurement, percentChange, visibleValue } from '@/lib/analytics/metrics'
 import { config } from '@/lib/config'
 import { comparisons, loadDashboard, targetLabel, type Search } from '@/lib/insights/dashboard'
-import { formatMetric, isEvent, metrics, missingSamples, number, observedTime, type Metric } from '@/lib/metric-display'
+import { formatChange, formatMetric, isEvent, metrics, missingSamples, number, observedTime, type Metric } from '@/lib/metric-display'
 import { clockLabel, parseCivil, slot } from '@/lib/observations/civil'
 
 export const dynamic = 'force-dynamic'
@@ -84,9 +84,9 @@ function DashboardContent({ selection, devices }: {
           {cards.map(card => {
             const event = isEvent(card)
             const measured = measurement(current, card)
-            const value = visibleValue(current, card, event ? 'count' : 'rate')
-            const matchingBaseline = visibleValue(prior, card, 'rate')
-            const change = percentChange(visibleValue(current, card, 'rate'), matchingBaseline)
+            const value = visibleValue(measured, event ? 'count' : 'rate')
+            const matchingBaseline = visibleValue(measurement(prior, card), 'rate')
+            const change = percentChange(visibleValue(measured, 'rate'), matchingBaseline)
             const support = event ? 'Recorded total' : measured.samples === 0 ? missingSamples(card) :
               card === 'dwellTimeMean' && measured.samples !== null ? number(measured.samples) + ' completed visits' :
                 card === 'occupancyMean' ? 'Frame-weighted mean' : 'Peak sampled value'
@@ -100,7 +100,7 @@ function DashboardContent({ selection, devices }: {
                 </div>
                 {hasComparison && (
                   <p className="metric-baseline">Comparison {formatMetric(matchingBaseline, card, target, 'rate')}
-                    {change !== null && ' · ' + new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(change)}
+                    {change === 'unavailable' ? ' · Change unavailable' : change !== null && ' · ' + formatChange(change)}
                   </p>
                 )}
               </Link>
@@ -132,7 +132,7 @@ function DashboardContent({ selection, devices }: {
                     {hasComparison && <>
                       <td>{formatMetric(point.comparison, metric, target, chartMode)}</td>
                       <td>{point.comparisonSeconds ? observedTime(point.comparisonSeconds) : '—'}</td>
-                      <td>{change === null ? '—' : new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(change)}</td>
+                      <td>{change === null ? '—' : formatChange(change)}</td>
                     </>}
                   </tr>
                 })}</tbody>

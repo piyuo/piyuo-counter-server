@@ -24,8 +24,8 @@ export default async function Observations({ searchParams }: { searchParams: Pro
   const data = breakdown(rows, area)
   const measured = measurement(data, metric)
   const event = isEvent(metric)
-  const value = visibleValue(data, metric, 'rate')
-  const subtotal = visibleValue(data, metric, 'count')
+  const value = visibleValue(measured, 'rate')
+  const subtotal = visibleValue(measured, 'count')
   const rawAllowed = sample || config.rawInspection
   const availableHours = [...new Set(primary.map(row => row.hour))]
   const index = availableHours.indexOf(hour)
@@ -79,7 +79,7 @@ export default async function Observations({ searchParams }: { searchParams: Pro
               <td>{data.coveredSeconds ? number(data.coveredSeconds) : '—'}</td><td /></tr></tfoot>
           </table>
         </div>
-        {value !== null && <p className="equation">
+        {typeof value === 'number' && measured.numerator !== null && <p className="equation">
           {event ? <>{number(measured.numerator, 6)} events ÷ {number(data.coveredSeconds)} s × 3,600 = {formatMetric(value, metric, target, 'rate')}</>
             : metric.endsWith('Mean') ? <>{number(measured.numerator, 6)} {metric === 'dwellTimeMean' ? 'total stay seconds' : 'total sampled occupancy'} ÷ {number(measured.samples ?? 0)} {metric === 'dwellTimeMean' ? 'completed visits' : 'frames'} = {formatMetric(value, metric, target, 'rate')}</>
               : <>Maximum recorded slot value = {formatMetric(value, metric, target, 'rate')}</>}

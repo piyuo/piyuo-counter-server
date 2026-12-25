@@ -11,11 +11,47 @@ const areaSums = [
   'dwellSumSeconds', 'presenceSampleCount', 'presenceSumSeconds',
 ] as const
 
-export function sum<T>(rows: readonly T[], value: (row: T) => number) {
-  const result = rows.reduce((total, row) => total + value(row), 0)
-  if (!Number.isFinite(result) || Math.abs(result) > Number.MAX_SAFE_INTEGER) {
-    throw new RangeError('Observation total exceeds safe numeric range')
+// At the boundary, ordinary addition can round MAX_SAFE_INTEGER + a fraction
+// back to MAX_SAFE_INTEGER. Check using exact units of the smallest binary64 value.
+function exactBoundarySum<T>(rows: readonly T[], value: (row: T) => number) {
+  const bits = new DataView(new ArrayBuffer(8))
+  let exact = 0n
+  for (const row of rows) {
+    bits.setFloat64(0, value(row))
+    const binary = bits.getBigUint64(0)
+    const exponent = (binary >> 52n) & 0x7ffn
+    const fraction = binary & ((1n << 52n) - 1n)
+    exact += exponent === 0n ? fraction : ((1n << 52n) | fraction) << (exponent - 1n)
   }
+  if (exact > BigInt(Number.MAX_SAFE_INTEGER) << 1074n) return null
+
+  // Round the exact sum once to binary64 (nearest, ties to even).
+  const shift = BigInt(exact.toString(2).length - 53)
+  const significand = exact >> shift
+  const remainder = exact - (significand << shift)
+  const halfway = 1n << (shift - 1n)
+  const roundUp = remainder > halfway || (remainder === halfway && significand % 2n === 1n)
+  return Number(significand + (roundUp ? 1n : 0n)) * 2 ** (Number(shift) - 1074)
+}
+
+export function sumWithinRange<T>(rows: readonly T[], value: (row: T) => number) {
+  // Observation fields are finite and nonnegative. Integer additions stay exact
+  // through MAX_SAFE_INTEGER and cannot round an overflow back into range.
+  let result = 0
+  let fractional = false
+  for (const row of rows) {
+    const next = value(row)
+    result += next
+    fractional ||= !Number.isInteger(next)
+  }
+  if (!Number.isFinite(result)) return null
+  if (fractional && result >= Number.MAX_SAFE_INTEGER / 2) return exactBoundarySum(rows, value)
+  return Math.abs(result) <= Number.MAX_SAFE_INTEGER ? result : null
+}
+
+export function sum<T>(rows: readonly T[], value: (row: T) => number) {
+  const result = sumWithinRange(rows, value)
+  if (result === null) throw new RangeError('Observation total exceeds safe numeric range')
   return result
 }
 
