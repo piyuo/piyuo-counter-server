@@ -8,7 +8,7 @@ import fixtures from '@/docs/server-build/fixtures/compatibility.json'
 import businessTime from '@/docs/server-build/fixtures/business-time.json'
 import protocol from '@/docs/server-build/fixtures/protocol.json'
 import { uploadSchema } from '@/docs/server-build/contract'
-import { createUploadHandler, maxBodyBytes } from '@/lib/observations/receive'
+import { createUploadHandler } from '@/lib/observations/receive'
 import { ObservationStore } from '@/lib/storage/filesystem'
 import { parseUpload } from '@/lib/observations/validation'
 
@@ -29,6 +29,7 @@ let store: ObservationStore
 let post: ReturnType<typeof createUploadHandler>
 const valid = uploadSchema.parse(normal)
 const endpoint = 'http://localhost/api/upload'
+const maxBodyBytes = 8_388_608
 const headers = { 'Content-Type': 'application/json' }
 function request(body: unknown, extra: Record<string, string> = {}) {
   return new Request(endpoint, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) })
@@ -160,33 +161,41 @@ it.each(receptionModes)('accepts routine, catch-up and two-target uploads in %s 
   expect(counts).toEqual({ '2026-07-12': 12, '2026-07-13': 288, '2026-07-14': 576 })
 })
 
-it.each(receptionModes)('rejects an oversize day and accepts bounded chunks and resends in %s mode', async mode => {
+it.each(receptionModes)('accepts an unsplit 32-area day in %s mode', async mode => {
   const { store, send } = receiver(mode)
   const observations = withAreas(31)
   const payload = { ...fullDay, observations }
   expect(Buffer.byteLength(JSON.stringify(payload))).toBe(4_339_207)
+  expect((await send(payload)).status).toBe(200)
+
+  const [{ daily }] = await store.list()
+  expect(daily.records.map(record => record.observation)).toEqual(observations)
+})
+
+it.each(receptionModes)('rejects an oversize day and accepts bounded chunks and resends in %s mode', async mode => {
+  const { store, send } = receiver(mode)
+  const people = withAreas(31)
+  const vehicles = people.map(observation => ({ ...observation, target: 'vehicle' as const }))
+  const observations = [...people, ...vehicles]
+  const payload = { ...fullDay, observations }
+  expect(Buffer.byteLength(JSON.stringify(payload))).toBeGreaterThan(maxBodyBytes)
   expect((await send(payload)).status).toBe(413)
   expect(await readdir(root)).toEqual([])
 
-  const firstChunk = { ...payload, assignId: 'first', observations: observations.slice(0, 96) }
+  const firstChunk = { ...payload, assignId: 'first', observations: people }
   expect(await (await send(firstChunk)).json()).toEqual({ v: 1, ok: true, data: null })
   const original = (await store.list())[0].daily.records
 
   // Simulate a resend after a lost acknowledgment, with a changed observation at the boundary.
-  const repeated = { ...observations[95], frameCount: observations[95].frameCount + 1 }
-  const remainingChunks = [
-    { ...payload, assignId: 'retry', observations: [repeated, ...observations.slice(96, 192)] },
-    { ...payload, observations: observations.slice(192) },
-  ]
-  for (const chunk of remainingChunks) {
-    expect(Buffer.byteLength(JSON.stringify(chunk))).toBeLessThanOrEqual(maxBodyBytes)
-    expect((await send(chunk)).status).toBe(200)
-  }
+  const repeated = { ...people[287], frameCount: people[287].frameCount + 1 }
+  const retryChunk = { ...payload, assignId: 'retry', observations: [repeated, ...vehicles] }
+  expect(Buffer.byteLength(JSON.stringify(retryChunk))).toBeLessThanOrEqual(maxBodyBytes)
+  expect((await send(retryChunk)).status).toBe(200)
   expect((await send(firstChunk)).status).toBe(200)
 
   const [{ daily }] = await store.list()
-  expect(daily.records.slice(0, 96)).toEqual(original)
-  expect(daily.records[95].assignId).toBe('first')
+  expect(daily.records.slice(0, people.length)).toEqual(original)
+  expect(daily.records[287].assignId).toBe('first')
   expect(daily.records.map(record => record.observation)).toEqual(observations)
 })
 

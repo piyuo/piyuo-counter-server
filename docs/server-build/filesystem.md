@@ -53,7 +53,7 @@ For the optional public `DEMO_MODE=true`, take the product plan's 7-day viewing 
 
 | Safeguard | Recommended behavior |
 |---|---|
-| Request body | Starting cap 2 MiB and 1,008 observations. A compact 288-slot synthetic day with one area is about 156 kB. More areas and longer names increase size. Enforce the cap while reading the request stream, including when Content-Length is missing or inaccurate. Reject oversized known lengths early, enforce a server read deadline, require uncompressed JSON with strict UTF-8, and reject malformed types or field shapes before entering the commit lock. Measure representative multi-area data before freezing the cap. |
+| Request body | Cap of 8 MiB and 1,008 observations. A compact 288-slot synthetic day with one area is about 156 kB. More areas and longer names increase size. Enforce the cap while reading the request stream, including when Content-Length is missing or inaccurate. Reject oversized known lengths early, enforce a server read deadline, require uncompressed JSON with strict UTF-8, and reject malformed types or field shapes before entering the commit lock. Measure representative multi-area data before freezing the cap. |
 | Field and work bounds | In demo start at 32 areas per observation, 128 UTF-8 bytes per area name and 256 bytes per optional ID. These are admission limits, not app wire constraints. Bound concurrent body reads and queued commits. Validate the UUID and calendar date before resolving storage. |
 | Rate limits | Apply a small in-process rate limiter before body parsing, keyed by a trusted client address where the hosting boundary can supply it, plus a global limit. As an initial test configuration use burst 30 and refill 10 requests/minute per address, with a separate global cap and expiring bounded state. A seven-day retry drain can legitimately issue several back-to-back date requests. Avoid trusting arbitrary forwarded headers. Use a shared/global budget when there is no trusted per-client identity. Return 429 and optionally Retry-After for general clients. Counter waits for a later scheduled run. |
 | Retention | Store first receipt per observation and make it expire when `now - firstReceivedAtUtc >= 7 days`. Receipt time avoids dependence on device clock and supports historical uploads. Filter expired records on every read. Prune on startup and during requests under the writer lock, rewriting survivors atomically and unlinking empty files. Clean up empty directories as needed. The demo may retain physical bytes while idle, but expired rows stay hidden. Replaying a retained slot does not refresh its lifetime. Once pruned, its identity is forgotten and a later accepted replay is considered new. Document this bounded deduplication horizon. |
@@ -73,7 +73,7 @@ The table uses 288 synthetic five-minute observations from the bundled complete-
 | 8 | 870,247 | 888,821 |
 | 32 | 3,330,343 | 3,348,917 |
 
-The 32-area example exceeds the 2 MiB request limit. It can be delivered across several same-date requests.
+The 32-area example fits within the 8 MiB request limit.
 
 The route tests also build the following requests from the same complete-day fixture and the sample entrance area. Each custom area uses a name of 128 UTF-8 bytes. These are synthetic measurements, including the 32-area stress case. A real device capture remains a separate integration check.
 
@@ -84,4 +84,4 @@ The route tests also build the following requests from the same complete-day fix
 | Catch-up day, both targets | 576 | 3 | 848,479 |
 | Large unsplit day, one target | 288 | 32 | 4,339,207 |
 
-Both private and demo handlers accept the routine and catch-up requests in an isolated store. Both reject the large request with `413` and accept its observations when resent in three bounded same-date requests. Replaying a chunk or repeating a slot across a chunk boundary preserves its first record, receipt and metadata. [Request limits and retry behavior](upload-protocol.md#private-and-demo-request-limits)
+Both private and demo handlers accept all four requests in an isolated store. Sending the large day for both targets in a single request exceeds 8 MiB and returns `413`. Both modes accept those observations when retried in two bounded same-date requests. Replaying a chunk or repeating a slot across a chunk boundary preserves its first record, receipt and metadata. [Request limits and retry behavior](upload-protocol.md#private-and-demo-request-limits)
