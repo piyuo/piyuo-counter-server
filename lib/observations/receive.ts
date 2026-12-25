@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { parseUpload } from './validation'
 import { StorageError, type ObservationStore } from '@/lib/storage/filesystem'
 
-export const maxBodyBytes = 2 * 1024 * 1024
+export const maxBodyBytes = 8 * 1024 * 1024
 const maxReaders = 8
 const readDeadlineMs = 15_000
 
