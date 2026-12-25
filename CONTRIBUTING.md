@@ -49,7 +49,7 @@ git fetch origin &&
 
 - Make the change on the issue branch. Preserve changes you did not make, update affected guides when commands, layout, or contracts change, and remove stale comments or debug code introduced by the work.
 - Add focused Vitest tests for new behavior. Use the [compatibility fixtures](docs/server-build/fixtures/README.md) for contract and metric checks and a temporary `DATA_DIR` for filesystem integration tests.
-- For application changes, run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. For docs-only changes, check links, paths, commands, and consistency with the blueprint. Run `git diff --check` and review the diff against the acceptance criteria.
+- For application changes, run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`. The [Application Checks workflow](.github/workflows/application-checks.yml) also runs these commands on pull requests to `main` using Node.js 24 and `npm ci`. GitHub reports the result on the pull request. The check is informational until the maintainer makes it required in GitHub branch rules. For docs-only changes, check links, paths, commands, and consistency with the blueprint. Run `git diff --check` and review the diff against the acceptance criteria.
 - Fix the cause of a failed check. Keep tests and lint, type, commitlint, and CI rules intact. If a check itself appears wrong, explain the problem and ask before changing it. Ask before changing CI workflows, secrets handling, or stored data formats unless the issue calls for it. Explain any new dependency in the PR.
 
 ## 4. Commit, push, and open the PR
