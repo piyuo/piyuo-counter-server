@@ -54,4 +54,8 @@ The included smoke test uses synthetic observations. Confirm a real Counter uplo
 
 [Release Please](.github/workflows/release-please.yml) publishes GitHub releases for this private npm package. The [Node release configuration](release-please-config.json) tracks the single root package and the [version manifest](.release-please-manifest.json) records its version. When reviewing a release PR, check that the version in `package.json`, both version fields in `package-lock.json`, the version manifest, and `CHANGELOG.md` agree.
 
-Release automation uses the `chore(main):` exception in the [commitlint configuration](.github/workflows/commitlint.config.mjs). Follow the [release workflow](CONTRIBUTING.md#github-releases) for repository settings, release PR review, and verification after merging.
+Release automation uses the `chore(main):` exception in the [commitlint configuration](.github/workflows/commitlint.config.mjs). The workflow runs on pushes to `main` and supports manual retries from `main`.
+
+1. In GitHub **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests** so the built-in token can open release PRs.
+2. After a releasable commit reaches `main`, review the generated PR and verify the version and changelog. If GitHub shows **Approve workflows to run**, approve the checks.
+3. Use [the merge workflow](docs/merging.md) after review. Verify that the release workflow passes on `main` and that the GitHub release and `v<version>` tag appear.
