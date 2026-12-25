@@ -1,5 +1,9 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { observationSchema, uploadSchema } from '@/docs/server-build/contract'
+import normal from '@/docs/server-build/fixtures/normal.upload.json'
 import fixtures from '@/docs/server-build/fixtures/compatibility.json'
 import businessTime from '@/docs/server-build/fixtures/business-time.json'
 import completeDay from '@/docs/server-build/fixtures/complete-day.upload.json'
@@ -8,7 +12,8 @@ import { calendarRollup, fiveMinuteSlots, inWindow } from '@/lib/analytics/aggre
 import { breakdown, detailValue, hourlySeries, measurement, percentChange, visibleValue } from '@/lib/analytics/metrics'
 import { parseCivil, shiftDate, slot } from '@/lib/observations/civil'
 import { isEvent, metrics, type Metric } from '@/lib/metric-display'
-import { sampleDevices, selectDashboard } from '@/lib/insights/dashboard'
+import { loadDashboard, sampleDevices, selectDashboard } from '@/lib/insights/dashboard'
+import { ObservationStore } from '@/lib/storage/filesystem'
 
 const metricIds = Object.keys(metrics) as Metric[]
 const parseRows = (rows: unknown[]) => rows.map(row => observationSchema.parse(row))
@@ -136,4 +141,51 @@ it('isolates sample targets, defaults to the most recent civil date and preserve
   expect(selected.previous).toHaveLength(1)
   expect(selectDashboard(devices, { target: 'vehicle' }, true)?.primary).toHaveLength(1)
   expect(selectDashboard(devices, { date: '2026-07-11' }, true)?.primary).toEqual([])
+})
+
+it.each([
+  { comparison: 'yesterday', date: '2024-03-01', comparisonDate: '2024-02-29' },
+  { comparison: 'week', date: '2026-01-05', comparisonDate: '2025-12-29' },
+])('loads $comparison on $comparisonDate with the primary window cutoff', async ({ comparison, date, comparisonDate }) => {
+  const upload = uploadSchema.parse(normal)
+  const fixtureRow = upload.observations[0]
+  const row = (civilDate: string, hour: number, minute: number, passBy: number, coveredSeconds: number) => {
+    const [year, month, day] = civilDate.split('-').map(Number)
+    return {
+      ...fixtureRow, year, month, day, hour, minute, coveredSeconds,
+      areas: fixtureRow.areas.map(area => area.areaId === 0 ? { ...area, passBy } : area),
+    }
+  }
+  const current = [row(date, 8, 0, 2, 300), row(date, 9, 55, 8, 180)]
+  const prior = [row(comparisonDate, 7, 0, 0, 60), row(comparisonDate, 9, 55, 3, 120)]
+  const atCutoff = row(comparisonDate, 10, 0, 20, 240)
+  const afterCutoff = row(comparisonDate, 10, 5, 30, 300)
+  const root = await mkdtemp(path.join(tmpdir(), 'piyuo-comparison-'))
+  try {
+    const store = new ObservationStore(root, false)
+    await store.commit({ ...upload, observations: current })
+    await store.commit({ ...upload, observations: [...prior, atCutoff, afterCutoff] })
+    const { selection } = await loadDashboard({
+      device: upload.deviceId, date, comparison, target: 'people', area: '0', metric: 'passBy', mode: 'count',
+    }, false, store, false)
+    expect(selection).toMatchObject({ date, comparison, comparisonDate, cutoff: 600, primary: current, previous: prior })
+
+    const { primary, previous, area, metric, mode } = selection!
+    const currentTotals = breakdown(primary, area)
+    const priorTotals = breakdown(previous, area)
+    expect(currentTotals.coveredSeconds).toBe(480)
+    expect(priorTotals.coveredSeconds).toBe(180)
+    expect(visibleValue(currentTotals, metric, mode)).toBe(10)
+    expect(visibleValue(priorTotals, metric, mode)).toBe(3)
+
+    const series = hourlySeries(primary, previous, area, metric, mode)
+    expect(series.slice(7, 11)).toEqual([
+      { hour: 7, primary: null, comparison: 0, primarySeconds: 0, comparisonSeconds: 60, records: 0 },
+      { hour: 8, primary: 2, comparison: null, primarySeconds: 300, comparisonSeconds: 0, records: 1 },
+      { hour: 9, primary: 8, comparison: 3, primarySeconds: 180, comparisonSeconds: 120, records: 1 },
+      { hour: 10, primary: null, comparison: null, primarySeconds: 0, comparisonSeconds: 0, records: 0 },
+    ])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

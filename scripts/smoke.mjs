@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -220,23 +220,59 @@ function assertInspection(detailHtml, expected, modeLabel) {
   }
 }
 
-async function postUpload(origin, body, token) {
+function sendUpload(origin, body, token) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
-  const response = await fetch(origin + '/api/upload', {
+  return fetch(origin + '/api/upload', {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   })
+}
+
+async function postUpload(origin, body, token) {
+  const response = await sendUpload(origin, body, token)
   assert.equal(response.status, 200, `Expected 200 from /api/upload on ${origin}, got ${response.status}`)
   const payload = await response.json()
   assert.deepEqual(payload, { v: 1, ok: true, data: null }, `Unexpected upload acknowledgment on ${origin}`)
 }
 
-async function verifyPrivate(server, fixture) {
-  await postUpload(server.origin, fixture)
+async function verifyRestart(server, restart, dataDir, fixture) {
+  const upload = { ...fixture, projectId: 'smoke-original-project', assignId: 'smoke-original-assignment' }
+  const [observation] = upload.observations
+  const { year, month, day } = observation
+  const directory = path.join(dataDir, upload.deviceId, String(year), String(month).padStart(2, '0'))
+  const filename = String(day).padStart(2, '0') + '.json'
+  const readDay = async () => JSON.parse(await readFile(path.join(directory, filename), 'utf8'))
 
+  const discarded = await sendUpload(server.origin, upload)
+  await discarded.body.cancel()
+  const initial = await readDay()
+  assert.equal(initial.records.length, 1, 'expected one record before restart')
+  const [record] = initial.records
+  assert.ok(Number.isFinite(Date.parse(record.firstReceivedAtUtc)), 'missing original receipt timestamp')
+  assert.deepEqual(record, {
+    observation,
+    projectId: upload.projectId,
+    assignId: upload.assignId,
+    firstReceivedAtUtc: initial.lastAcceptedAtUtc,
+  })
+
+  await server.stop()
+  const restarted = restart()
+  await restarted.waitReady()
+  const retry = structuredClone(upload)
+  retry.projectId = 'smoke-retry-project'
+  retry.assignId = 'smoke-retry-assignment'
+  retry.observations[0].areas.find(area => area.areaId === 0).passBy += 10
+  await postUpload(restarted.origin, retry)
+  assert.deepEqual(await readdir(directory), [filename], 'expected one committed day after restart and retry')
+  assert.deepEqual((await readDay()).records, [record], 'retry changed the first record or added a duplicate')
+  return restarted
+}
+
+async function verifyPrivate(server, fixture) {
   const overviewHtml = await fetchHtml(server.origin, '/')
   assert.ok(overviewHtml.includes(fixture.deviceId), 'private overview missing device ID')
   assert.ok(toText(overviewHtml).includes('1 observation'), 'private overview missing observation count')
@@ -393,13 +429,19 @@ async function main() {
     const privatePort = await findFreePort()
     let demoPort = await findFreePort()
     while (demoPort === privatePort) demoPort = await findFreePort()
-    const privateServer = startServer({
+    const privateOptions = {
       name: 'private',
       dataDir: privateDataDir,
       port: privatePort,
       demo: false,
       rawInspection: true,
-    })
+    }
+    const startPrivate = () => {
+      const server = startServer(privateOptions)
+      servers.push(server)
+      return server
+    }
+    const privateServer = startPrivate()
     const demoServer = startServer({
       name: 'demo',
       dataDir: demoDataDir,
@@ -408,11 +450,13 @@ async function main() {
       rawInspection: true,
       uploadToken: 'smoke-sentinel-token-5e1a9c3f',
     })
-    servers.push(privateServer, demoServer)
+    servers.push(demoServer)
 
     await Promise.all([privateServer.waitReady(), demoServer.waitReady()])
+    console.log('Checking upload retry after a private production restart...')
+    const restarted = await verifyRestart(privateServer, startPrivate, privateDataDir, fixture)
     console.log('Checking private production instance...')
-    await verifyPrivate(privateServer, fixture)
+    await verifyPrivate(restarted, fixture)
     console.log('Checking demo production instance...')
     await verifyDemo(demoServer, fixture)
     console.log('Production smoke checks passed.')

@@ -12,14 +12,28 @@ import { createUploadHandler } from '@/lib/observations/receive'
 import { ObservationStore } from '@/lib/storage/filesystem'
 import { parseUpload } from '@/lib/observations/validation'
 
-const failure = vi.hoisted(() => ({ rename: false }))
+const io = vi.hoisted(() => ({
+  failRename: false,
+  failStagedFile: null as 'writeFile' | 'sync' | null,
+  beforeRename: null as ((temporary: string) => Promise<void>) | null,
+}))
 vi.mock('node:fs/promises', async importOriginal => {
   const fs = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...fs,
-    async rename(...args: Parameters<typeof fs.rename>) {
-      if (failure.rename) throw Object.assign(new Error('mock disk error'), { code: 'EIO' })
-      return fs.rename(...args)
+    async open(...args: Parameters<typeof fs.open>) {
+      const handle = await fs.open(...args)
+      if (args[1] === 'wx' && io.failStagedFile) {
+        vi.spyOn(handle, io.failStagedFile).mockRejectedValueOnce(
+          Object.assign(new Error('mock staged file error'), { code: 'EIO' }),
+        )
+      }
+      return handle
+    },
+    async rename(temporary: string, destination: string) {
+      if (io.failRename) throw Object.assign(new Error('mock disk error'), { code: 'EIO' })
+      await io.beforeRename?.(temporary)
+      return fs.rename(temporary, destination)
     },
   }
 })
@@ -45,7 +59,9 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   vi.useRealTimers()
-  failure.rename = false
+  io.failRename = false
+  io.failStagedFile = null
+  io.beforeRename = null
   await rm(root, { recursive: true, force: true })
 })
 
@@ -293,14 +309,65 @@ it('removes process-generated orphan files at startup without deleting unrelated
   expect((await restarted.list()).files[0].daily.records).toHaveLength(1)
 })
 
+it('exposes the complete old day while a replacement is staged and the complete new day after rename', async () => {
+  await store.commit(valid)
+  const reader = new ObservationStore(root, false)
+  const original = await reader.list()
+  expect(original.files).toHaveLength(1)
+  expect(original.files[0].daily.records.map(record => record.observation)).toEqual(valid.observations)
+  const nextRow = { ...valid.observations[0], minute: 5 }
+  const staged = Promise.withResolvers<string>()
+  const resume = Promise.withResolvers<void>()
+  io.beforeRename = async temporary => {
+    staged.resolve(temporary)
+    await resume.promise
+  }
+
+  const replacement = post(request({ ...valid, observations: [nextRow] }))
+  try {
+    const temporary = await Promise.race([
+      staged.promise,
+      replacement.then(response => { throw new Error('Upload finished before rename gate: ' + response.status) }),
+    ])
+    const bytes = await readFile(temporary)
+    const daily = JSON.parse(bytes.toString()) as typeof original.files[number]['daily']
+    expect(daily.records.map(record => record.observation)).toEqual([...valid.observations, nextRow])
+    expect(await reader.list()).toEqual(original)
+
+    resume.resolve()
+    expect((await replacement).status).toBe(200)
+    expect(await reader.list()).toEqual({ files: [{ daily, bytes: bytes.length }], unavailable: [] })
+  } finally {
+    resume.resolve()
+    await replacement
+  }
+})
+
+it.each(['writeFile', 'sync'] as const)('preserves the committed day and allows retry after staged %s fails', async operation => {
+  await store.commit(valid)
+  const original = await readFile(filename())
+  const nextRow = { ...valid.observations[0], minute: 5 }
+  const upload = { ...valid, observations: [nextRow] }
+
+  io.failStagedFile = operation
+  expect((await post(request(upload))).status).toBe(503)
+  expect(await readFile(filename())).toEqual(original)
+  expect(await readdir(path.dirname(filename()))).toEqual(['13.json'])
+
+  io.failStagedFile = null
+  expect((await post(request(upload))).status).toBe(200)
+  const { files: [{ daily }] } = await store.list()
+  expect(daily.records.map(record => record.observation)).toEqual([...valid.observations, nextRow])
+})
+
 it('keeps the original on rename failure and refuses to overwrite corrupt files', async () => {
   await store.commit(valid)
   const original = await readFile(filename(), 'utf8')
-  failure.rename = true
+  io.failRename = true
   expect((await post(request(valid))).status).toBe(503)
   expect(await readFile(filename(), 'utf8')).toBe(original)
   expect(await readdir(path.dirname(filename()))).toEqual(['13.json'])
-  failure.rename = false
+  io.failRename = false
   expect((await post(request(valid))).status).toBe(200)
   await writeFile(filename(), '{corrupt')
   expect((await post(request(valid))).status).toBe(503)
