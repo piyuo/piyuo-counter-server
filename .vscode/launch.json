@@ -1,0 +1,48 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Next.js: debug server",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev -- --port 3000",
+      "cwd": "${workspaceFolder}",
+      "resolveSourceMapLocations": [
+        "**",
+        "!**/node_modules/**",
+        "!**/nodejs/dev/hmr-client.ts"
+      ]
+    },
+    {
+      "name": "Next.js: debug browser",
+      "type": "pwa-chrome",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}",
+      "cascadeTerminateToConfigurations": ["Next.js: debug full stack"],
+      "resolveSourceMapLocations": [
+        "**",
+        "!**/browser/runtime/dom/dev-backend-dom.ts",
+        "!**/react-server-dom-turbopack/cjs/**"
+      ]
+    },
+    {
+      "name": "Next.js: debug full stack",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev -- --port 3000",
+      "cwd": "${workspaceFolder}",
+      "resolveSourceMapLocations": [
+        "**",
+        "!**/node_modules/**",
+        "!**/nodejs/dev/hmr-client.ts"
+      ],
+      "serverReadyAction": {
+        "pattern": "Ready in",
+        "action": "startDebugging",
+        "name": "Next.js: debug browser",
+        "killOnServerStop": true
+      }
+    }
+  ]
+}
