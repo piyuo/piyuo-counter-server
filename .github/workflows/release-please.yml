@@ -16,7 +16,42 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
+        id: release
         with:
           target-branch: main
+
+  deploy-railway:
+    name: Deploy to Railway
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Install Railway CLI
+        run: npm install --global @railway/cli@5.77.0
+
+      - name: Deploy released source
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE: ${{ secrets.RAILWAY_SERVICE }}
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          : "${RAILWAY_TOKEN:?Set the RAILWAY_TOKEN GitHub Actions secret}"
+          : "${RAILWAY_SERVICE:?Set the RAILWAY_SERVICE GitHub Actions secret}"
+          railway up --ci --service "$RAILWAY_SERVICE" --message "$RELEASE_TAG"

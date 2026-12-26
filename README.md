@@ -65,3 +65,13 @@ Release automation uses the `chore(main):` exception in the [commitlint configur
 1. In GitHub **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests** so the built-in token can open release PRs.
 2. After a releasable commit reaches `main`, review the generated PR and verify the version and changelog. If GitHub shows **Approve workflows to run**, approve the checks.
 3. Use [the merge workflow](docs/merging.md) after review. Verify that the release workflow passes on `main` and that the GitHub release and `v<version>` tag appear.
+
+### Deploy releases to Railway
+
+When Release Please publishes a new version, **Deploy to Railway** checks out the release tag and uploads that source to Railway. Set up the service before merging the next release PR.
+
+1. In the target Railway project and environment, create an **Empty Service**. Leave its GitHub repository source disconnected so GitHub Actions controls deployment. In the service settings, use Railpack with build command `npm run build`, start command `npm start`, and healthcheck path `/`. Railway provides the listening port.
+2. Attach a [persistent volume](https://docs.railway.com/volumes) at `/data`, set the service variables `DATA_DIR=/data` and `RAILPACK_NODE_VERSION=24`, and keep the service at one replica. If you want a reachable upload URL, set `UPLOAD_ORIGIN` to the HTTPS origin clients will use. Follow the [storage and access guidance](#storage-and-analytics) before exposing the service.
+3. Under **Railway Project Settings → Tokens**, create a [project token](https://docs.railway.com/cli/deploying#using-project-tokens) for the target environment. In the GitHub repo under **Settings → Secrets and variables → Actions**, add two repository secrets. Set `RAILWAY_TOKEN` to the project token and `RAILWAY_SERVICE` to the Railway service name or service ID. The token selects the project and environment.
+
+Check the deploy job in the **Release Please** run, then confirm the deployment in Railway. To retry a failed deployment, use **Re-run failed jobs** on that release run while it is still the latest release.
