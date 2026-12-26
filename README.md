@@ -50,6 +50,12 @@ Add focused Vitest tests for new behavior. Use the [Dart-generated compatibility
 
 The included smoke test uses synthetic observations. Confirm a real Counter upload before claiming device integration. To run the repeatable production smoke check against isolated temporary private and demo instances, run `npm run smoke` (or `node scripts/smoke.mjs --skip-build` to reuse an existing `.next` build).
 
+### Debug in VS Code
+
+Open the repository in VS Code and choose a profile in **Run and Debug**. **Next.js: debug server** starts the development server on port 3000. **Next.js: debug browser** opens Chrome against a server already running on port 3000. **Next.js: debug full stack** starts Next.js on port 3000, waits until it is ready, and opens one Chrome debug session. Free port 3000 before using either profile that starts Next.js. Stopping either debugger in a full-stack session stops both.
+
+The profiles filter out source maps that can trigger VS Code warnings in Turbopack’s development runtime and Next.js’s bundled React Server Components client. Application source maps stay enabled. The React DevTools prompt and `[HMR] connected` are normal development messages.
+
 ## Releases
 
 [Release Please](.github/workflows/release-please.yml) publishes GitHub releases for this private npm package. The [Node release configuration](release-please-config.json) tracks the single root package and the [version manifest](.release-please-manifest.json) records its version. When reviewing a release PR, check that the version in `package.json`, both version fields in `package-lock.json`, the version manifest, and `CHANGELOG.md` agree.
