@@ -2,6 +2,10 @@
 
 A self-hosted reference server for [Piyuo Counter uploads](docs/server-build/upload-protocol.md). It receives five-minute pedestrian and vehicle observations, stores daily JSON files, and shows historical traffic insights. Uploads contain aggregate observations without camera frames or tracking IDs.
 
+## Official demo
+
+Open the [official Piyuo Counter Server demo](https://piyuo-counter-server-production.up.railway.app) and choose **Explore sample data** to try the dashboard with Piyuo’s bundled examples.
+
 ## Quick start
 
 Use Node.js 24 LTS and npm. From the repository root:
@@ -22,7 +26,7 @@ curl -i http://localhost:3000/api/upload \
   --data-binary @docs/server-build/fixtures/normal.upload.json
 ```
 
-A successful response is `{"v":1,"ok":true,"data":null}`. Refresh Overview and open the device to see the stored observation. The site's **API Docs** page documents the contract and provides example and schema downloads.
+A successful response is `{"v":1,"ok":true,"data":null}`. On Overview, choose **Dashboard** and select your device to see the stored observation. The site's **API Docs** page documents the contract and provides example and schema downloads.
 
 ## Storage and analytics
 

@@ -34,6 +34,9 @@ Your traffic. Your server.
 Receive, store and explore Piyuo Counter observations.
 Open source · Local filesystem · No database
 
+Uploaded observations                             [Dashboard]
+Sample data                               [Explore sample data]
+
 +---------------------------------------------------------------+
 | Waiting for observations                                      |
 | No observation data has been received yet.                    |
@@ -47,15 +50,18 @@ Open source · Local filesystem · No database
 | 4. Start monitoring; wait for a completed five-minute slot    |
 |    and scheduled upload, or use Upload Now.                   |
 +---------------------------------------------------------------+
-[API documentation]                  [Explore sample data]
+[API documentation]
 ```
 
-Use the actual configured public or LAN-reachable URL; never hardcode an example IP as the real endpoint. Explain that localhost on a phone refers to the phone, that LAN/firewall access may be required, and that saving a URL does not prove connectivity. Do not show zero-filled KPIs. Distinguish no uploads from storage errors. Sample data is an explicit separate source.
+Use the actual configured public or LAN-reachable URL; never hardcode an example IP as the real endpoint. Explain that localhost on a phone refers to the phone, that LAN/firewall access may be required, and that saving a URL does not prove connectivity. Do not show zero-filled KPIs. Distinguish no uploads from storage errors. Explain that Dashboard shows observations uploaded to the server. Give Piyuo’s built-in examples their own section and link.
 
 ## 5. Overview — with observations
 
 ```text
 Observation server
+Uploaded observations                             [Dashboard]
+Sample data                               [Explore sample data]
+
 [ Devices: 2 ] [ Retained observations: 1,428 ] [ Stored: 486 KB ]
 
 Devices
@@ -63,7 +69,7 @@ Device 01   People, Vehicles   864 observations   Last receipt: ...  >
 Device 02   Vehicles           564 observations   Last receipt: ...  >
 
 Filesystem storage · Observations are stored as local JSON files.
-[Copy upload URL]  [API documentation]  [Explore sample data]
+[Copy upload URL]  [API documentation]
 ```
 
 Show actual retained counts and actual file bytes, with their scope clearly labeled. Use a permitted device ID or alias, not invented camera names. Show last accepted server receipt with explicit timezone (UTC is acceptable); a retry can update it. Do not infer online/offline, camera status, or current monitoring from receipts. Selecting a device opens its dashboard.

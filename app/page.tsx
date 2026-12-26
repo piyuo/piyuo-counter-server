@@ -25,6 +25,22 @@ export default async function Overview() {
       {config.demo && !config.uploadToken && <p className="notice">Demo upload admission is disabled until the operator configures a bearer token.</p>}
 
       {incomplete && <p className="notice">Some stored days could not be read. Device and observation summaries are incomplete.</p>}
+      <section className="panel section-panel summary-panel" aria-labelledby="uploaded-observations-heading">
+        <div>
+          <h2 id="uploaded-observations-heading">Uploaded observations</h2>
+          <p>After uploading observations to this server, open Dashboard and select your device to view them.</p>
+        </div>
+        <Link href="/dashboard" className="button primary">Dashboard</Link>
+      </section>
+
+      <section className="panel section-panel summary-panel" aria-labelledby="sample-data-heading">
+        <div>
+          <h2 id="sample-data-heading">Sample data</h2>
+          <p>Try the dashboard with Piyuo’s built-in examples. The sample view is separate from uploaded observations.</p>
+        </div>
+        <Link href="/dashboard?source=sample" className="button secondary">Explore sample data</Link>
+      </section>
+
       {(devices.length > 0 || incomplete) && (
         <div className="status-grid">
           <div className="panel stat"><span>Devices</span><strong>{devices.length || !incomplete ? number(devices.length) : 'Unavailable'}</strong></div>
@@ -67,7 +83,6 @@ export default async function Overview() {
         <p className="subtle">On a phone, <code>localhost</code> refers to the phone. Use a reachable LAN address or HTTPS endpoint and check firewall access. A saved URL only confirms its format.</p>
         <div className="actions">
           <Link href="/documentation" className="button secondary">API documentation</Link>
-          <Link href="/dashboard?source=sample" className="button primary">Explore sample data <span aria-hidden="true">→</span></Link>
         </div>
       </section>
     </>

@@ -282,7 +282,12 @@ async function verifyPrivate(server, fixture) {
   })
   assert.ok(dashboardHref, 'private overview missing dashboard link for uploaded device')
 
-  const dashboardHtml = await fetchHtml(server.origin, dashboardHref)
+  const uploadedSection = overviewHtml.match(/<section[^>]*aria-labelledby="uploaded-observations-heading"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(uploadedSection, 'private overview missing uploaded observations section')
+  const [uploadedHref] = extractHrefs(uploadedSection, '/dashboard')
+  assert.equal(uploadedHref, '/dashboard', 'uploaded observations section did not link to the upload dashboard')
+
+  const dashboardHtml = await fetchHtml(server.origin, uploadedHref)
   assert.ok(dashboardHtml.includes(fixture.deviceId), 'private dashboard missing device ID')
   const detailHref = extractHrefs(dashboardHtml, '/dashboard/observations?').find(href => {
     const params = new URL(href, server.origin).searchParams
@@ -372,11 +377,11 @@ async function verifyDemo(server, fixture) {
   assertNoSentinels(area7DetailRsc, sentinels, 'demo area 7 detail RSC')
   assertInspection(area7DetailHtml, false, 'demo uploaded area 7 detail')
 
-  const sampleDashboardHref = extractHrefs(overviewHtml, '/dashboard?').find(href => {
-    const params = new URL(href, server.origin).searchParams
-    return params.get('source') === 'sample'
-  })
-  assert.ok(sampleDashboardHref, 'demo overview missing sample dashboard link')
+  const sampleSection = overviewHtml.match(/<section[^>]*aria-labelledby="sample-data-heading"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(sampleSection, 'demo overview missing the separate sample data section')
+  assert.match(toText(sampleSection), /built-in examples/, 'demo overview did not identify the sample source')
+  const [sampleDashboardHref] = extractHrefs(sampleSection, '/dashboard')
+  assert.equal(sampleDashboardHref, '/dashboard?source=sample', 'sample data section did not link to the sample dashboard')
   const sampleDashboardHtml = await fetchHtml(server.origin, sampleDashboardHref)
   const sampleDetailHref = extractHrefs(sampleDashboardHtml, '/dashboard/observations?').find(href => {
     const params = new URL(href, server.origin).searchParams
