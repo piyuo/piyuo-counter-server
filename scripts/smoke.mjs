@@ -87,29 +87,19 @@ function runCommand(command, commandArgs, env) {
   })
 }
 
-function cleanEnv(overrides) {
-  const env = { ...process.env }
-  for (const key of ['DATA_DIR', 'DEMO_MODE', 'PRIVATE_RAW_INSPECTION', 'PIYUO_UPLOAD_TOKEN', 'UPLOAD_ORIGIN']) {
-    delete env[key]
-  }
-  return { ...env, ...overrides }
-}
-
-function startServer({ name, dataDir, port, demo, rawInspection, uploadToken }) {
+function startServer({ dataDir, port }) {
   const origin = `http://127.0.0.1:${port}`
   const logs = []
   const child = spawn(process.execPath, [nextBin, 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
     cwd: repoRoot,
-    env: cleanEnv({
+    env: {
+      ...process.env,
+      RAILWAY_REPLICA_ID: '',
       NODE_ENV: 'production',
       HOSTNAME: '127.0.0.1',
       PORT: String(port),
       DATA_DIR: dataDir,
-      DEMO_MODE: demo ? 'true' : 'false',
-      PRIVATE_RAW_INSPECTION: rawInspection ? 'true' : 'false',
-      PIYUO_UPLOAD_TOKEN: uploadToken ?? '',
-      UPLOAD_ORIGIN: origin,
-    }),
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const exit = new Promise(resolve => {
@@ -124,7 +114,7 @@ function startServer({ name, dataDir, port, demo, rawInspection, uploadToken }) 
     let lastError = null
     while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error(`${name} server exited early (${child.signalCode ?? child.exitCode}):\n${logs.join('')}`)
+        throw new Error(`Server exited early (${child.signalCode ?? child.exitCode}):\n${logs.join('')}`)
       }
       try {
         const response = await fetch(origin + '/', { signal: AbortSignal.timeout(2_000) })
@@ -135,7 +125,7 @@ function startServer({ name, dataDir, port, demo, rawInspection, uploadToken }) 
       }
       await new Promise(resolve => setTimeout(resolve, 200))
     }
-    throw new Error(`${name} server failed to become ready: ${lastError}\n${logs.join('')}`)
+    throw new Error(`Server failed to become ready: ${lastError}\n${logs.join('')}`)
   }
 
   async function stop() {
@@ -152,9 +142,7 @@ function startServer({ name, dataDir, port, demo, rawInspection, uploadToken }) 
   }
 
   return {
-    name,
     origin,
-    uploadToken,
     logs: () => logs.join(''),
     waitReady,
     stop,
@@ -210,7 +198,7 @@ function assertGlobalMetrics(dashboardHtml, detailHtml, modeLabel) {
 
 function assertInspection(detailHtml, expected, modeLabel) {
   const hasSummary = /<summary>\s*Inspect JSON\s*<\/summary>/i.test(detailHtml)
-  const hasDescription = detailHtml.includes('Reconstructed selection of stored observations for this hour.')
+  const hasDescription = detailHtml.includes('Sample observations for this hour.')
   const hasPre = /<pre>[\s\S]*?&quot;schema&quot;:\s*2[\s\S]*?<\/pre>/i.test(detailHtml)
     || /<pre>[\s\S]*?"schema":\s*2[\s\S]*?<\/pre>/i.test(detailHtml)
   if (expected) {
@@ -220,30 +208,28 @@ function assertInspection(detailHtml, expected, modeLabel) {
   }
 }
 
-function sendUpload(origin, body, token) {
-  const headers = { 'Content-Type': 'application/json' }
-  if (token) headers.Authorization = `Bearer ${token}`
+function sendUpload(origin, body) {
   return fetch(origin + '/api/upload', {
     method: 'POST',
-    headers,
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   })
 }
 
-async function postUpload(origin, body, token) {
-  const response = await sendUpload(origin, body, token)
+async function postUpload(origin, body) {
+  const response = await sendUpload(origin, body)
   assert.equal(response.status, 200, `Expected 200 from /api/upload on ${origin}, got ${response.status}`)
   const payload = await response.json()
   assert.deepEqual(payload, { v: 1, ok: true, data: null }, `Unexpected upload acknowledgment on ${origin}`)
 }
 
 async function verifyRestart(server, restart, dataDir, fixture) {
-  const upload = { ...fixture, projectId: 'smoke-original-project', assignId: 'smoke-original-assignment' }
+  const upload = fixture
   const [observation] = upload.observations
   const { year, month, day } = observation
-  const directory = path.join(dataDir, upload.deviceId, String(year), String(month).padStart(2, '0'))
-  const filename = String(day).padStart(2, '0') + '.json'
+  const directory = path.join(dataDir, upload.deviceId)
+  const filename = [year, month, day].map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0')).join('-') + '.json'
   const readDay = async () => JSON.parse(await readFile(path.join(directory, filename), 'utf8'))
 
   const discarded = await sendUpload(server.origin, upload)
@@ -251,12 +237,11 @@ async function verifyRestart(server, restart, dataDir, fixture) {
   const initial = await readDay()
   assert.equal(initial.records.length, 1, 'expected one record before restart')
   const [record] = initial.records
-  assert.ok(Number.isFinite(Date.parse(record.firstReceivedAtUtc)), 'missing original receipt timestamp')
+  assert.ok(Number.isFinite(Date.parse(initial.lastAcceptedAtUtc)), 'missing server receipt timestamp')
   assert.deepEqual(record, {
     observation,
     projectId: upload.projectId,
     assignId: upload.assignId,
-    firstReceivedAtUtc: initial.lastAcceptedAtUtc,
   })
 
   await server.stop()
@@ -272,66 +257,24 @@ async function verifyRestart(server, restart, dataDir, fixture) {
   return restarted
 }
 
-async function verifyPrivate(server, fixture) {
-  const overviewHtml = await fetchHtml(server.origin, '/')
-  assert.ok(overviewHtml.includes(fixture.deviceId), 'private overview missing device ID')
-  assert.ok(toText(overviewHtml).includes('1 observation'), 'private overview missing observation count')
-  const dashboardHref = extractHrefs(overviewHtml, '/dashboard?').find(href => {
-    const params = new URL(href, server.origin).searchParams
-    return params.get('device') === fixture.deviceId
-  })
-  assert.ok(dashboardHref, 'private overview missing dashboard link for uploaded device')
-
-  const dashboardHtml = await fetchHtml(server.origin, dashboardHref)
-  assert.ok(dashboardHtml.includes(fixture.deviceId), 'private dashboard missing device ID')
-  const detailHref = extractHrefs(dashboardHtml, '/dashboard/observations?').find(href => {
-    const params = new URL(href, server.origin).searchParams
-    return params.get('device') === fixture.deviceId && params.get('hour') === '9'
-  })
-  assert.ok(detailHref, 'private dashboard missing hour 9 detail link')
-
-  const detailHtml = await fetchHtml(server.origin, detailHref)
-  assert.ok(detailHtml.includes(fixture.deviceId), 'private detail missing device ID')
-  assertGlobalMetrics(dashboardHtml, detailHtml, 'private')
-  assertInspection(detailHtml, true, 'private uploaded detail')
-}
-
-async function verifyDemo(server, fixture) {
-  const sentinels = {
-    uploadUuid: fixture.deviceId,
-    projectId: 'smoke-sentinel-project-7f9a4b2c',
-    assignId: 'smoke-sentinel-assign-3c2e8d1a',
-    customAreaName: 'Smoke Sentinel Private Area 9b4d',
-    credential: server.uploadToken,
-  }
-  const demoPayload = structuredClone(fixture)
-  demoPayload.projectId = sentinels.projectId
-  demoPayload.assignId = sentinels.assignId
-  const customArea = demoPayload.observations[0].areas.find(area => area.areaId === 7)
-  assert.ok(customArea, 'fixture missing area 7 for custom area sentinel')
-  customArea.areaName = sentinels.customAreaName
-
-  await postUpload(server.origin, demoPayload, sentinels.credential)
-
+async function verifyDemo(server, sentinels) {
   const overviewHtml = await fetchHtml(server.origin, '/')
   const overviewRsc = await fetchRsc(server.origin, '/')
   assertNoSentinels(overviewHtml, sentinels, 'demo overview HTML')
   assertNoSentinels(overviewRsc, sentinels, 'demo overview RSC')
 
-  const aliases = [...new Set(overviewHtml.match(aliasPattern) ?? [])]
-  assert.equal(aliases.length, 1, `expected exactly one opaque alias on demo overview, found ${aliases.length}`)
-  const alias = aliases[0]
-  assert.ok(toText(overviewHtml).includes('1 observation'), 'demo overview missing observation count')
+  assert.doesNotMatch(overviewHtml, aliasPattern)
+  assert.doesNotMatch(overviewRsc, aliasPattern)
 
-  const dashboardHref = extractHrefs(overviewHtml, '/dashboard?').find(href => {
-    const params = new URL(href, server.origin).searchParams
-    return params.get('device') === alias
-  })
-  assert.ok(dashboardHref, 'demo overview missing dashboard link for opaque alias')
-
+  const dashboardHref = extractHrefs(overviewHtml, '/dashboard').find(href => href === '/dashboard')
+  assert.ok(dashboardHref, 'demo overview missing uploaded dashboard link')
   const dashboardHtml = await fetchHtml(server.origin, dashboardHref)
   const dashboardRsc = await fetchRsc(server.origin, dashboardHref)
-  assert.ok(dashboardHtml.includes(alias), 'demo dashboard missing opaque alias')
+
+  const aliases = [...new Set(dashboardHtml.match(aliasPattern) ?? [])]
+  assert.equal(aliases.length, 1, `expected one opaque alias on the dashboard, found ${aliases.length}`)
+  const alias = aliases[0]
+  assert.match(toText(dashboardHtml), /\b1 stored observations\b/)
   assert.ok(dashboardHtml.includes('Entire Scene') && dashboardHtml.includes('Area 7'), 'demo dashboard missing neutral area names')
   assertNoSentinels(dashboardHtml, sentinels, 'demo dashboard HTML')
   assertNoSentinels(dashboardRsc, sentinels, 'demo dashboard RSC')
@@ -400,15 +343,25 @@ async function main() {
     assert.ok(existsSync(path.join(repoRoot, '.next/BUILD_ID')), 'Missing production build (.next/BUILD_ID). Run npm run build first.')
   } else {
     console.log('Building production bundle...')
-    await runCommand('npm', ['run', 'build'], cleanEnv({}))
+    await runCommand('npm', ['run', 'build'], process.env)
   }
 
   const fixture = JSON.parse(await readFile(fixturePath, 'utf8'))
+  const sentinels = {
+    uploadUuid: fixture.deviceId,
+    projectId: 'smoke-sentinel-project-7f9a4b2c',
+    assignId: 'smoke-sentinel-assign-3c2e8d1a',
+    customAreaName: 'Smoke Sentinel Private Area 9b4d',
+  }
+  fixture.projectId = sentinels.projectId
+  fixture.assignId = sentinels.assignId
+  const customArea = fixture.observations[0].areas.find(area => area.areaId === 7)
+  assert.ok(customArea, 'fixture missing area 7 for custom area sentinel')
+  customArea.areaName = sentinels.customAreaName
+
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'piyuo-smoke-'))
-  const privateDataDir = path.join(tempRoot, 'private')
-  const demoDataDir = path.join(tempRoot, 'demo')
-  await mkdir(privateDataDir, { mode: 0o700 })
-  await mkdir(demoDataDir, { mode: 0o700 })
+  const dataDir = path.join(tempRoot, 'observations')
+  await mkdir(dataDir, { mode: 0o700 })
 
   const servers = []
   let cleaned = false
@@ -426,39 +379,43 @@ async function main() {
   process.once('SIGTERM', onSignal)
 
   try {
-    const privatePort = await findFreePort()
-    let demoPort = await findFreePort()
-    while (demoPort === privatePort) demoPort = await findFreePort()
-    const privateOptions = {
-      name: 'private',
-      dataDir: privateDataDir,
-      port: privatePort,
-      demo: false,
-      rawInspection: true,
-    }
-    const startPrivate = () => {
-      const server = startServer(privateOptions)
+    const port = await findFreePort()
+    const start = () => {
+      const server = startServer({ dataDir, port })
       servers.push(server)
       return server
     }
-    const privateServer = startPrivate()
-    const demoServer = startServer({
-      name: 'demo',
-      dataDir: demoDataDir,
-      port: demoPort,
-      demo: true,
-      rawInspection: true,
-      uploadToken: 'smoke-sentinel-token-5e1a9c3f',
-    })
-    servers.push(demoServer)
+    const server = start()
+    await server.waitReady()
+    const overview = await fetchHtml(server.origin, '/')
+    const header = overview.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1]
+    assert.ok(header, 'expected the site header')
+    assert.match(header, /<a href="https:\/\/piyuo\.com"[^>]*>Download Piyuo Counter App<\/a>/)
+    assert.ok(extractHrefs(header, 'https://github.com/piyuo/piyuo-counter-server').length)
+    assert.ok(extractHrefs(overview, 'https://piyuo-counter-server-production.up.railway.app').length)
+    assert.match(overview, /value="https:\/\/piyuo-counter-server-production\.up\.railway\.app\/api\/upload"/)
+    assert.match(overview, /<h1>Piyuo Counter Sample Server<\/h1>/)
+    assert.match(toText(overview), /This open-source sample is intentionally simple, designed for learning and customization, and not intended for production use\./)
+    const sections = [...overview.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)]
+    assert.equal(sections.length, 2, 'expected a title and one upload section')
+    const [, uploadPanel] = sections[1]
+    assert.match(toText(uploadPanel), /Send a test upload to the official demo/)
+    assert.match(toText(uploadPanel), /Uploads may be publicly accessible/)
+    assert.match(toText(uploadPanel), /Use only data suitable for a public demo/)
+    assert.match(toText(uploadPanel), /Open Dashboard/)
+    assert.match(toText(uploadPanel), /Explore sample data/)
+    assert.deepEqual(extractHrefs(uploadPanel, '/dashboard'), ['/dashboard', '/dashboard?source=sample'])
+    assert.match(toText(uploadPanel), /API Docs/)
+    const documentationLinks = extractHrefs(uploadPanel, '/documentation')
+    assert.deepEqual(documentationLinks, ['/documentation'])
+    const documentation = await fetchHtml(server.origin, documentationLinks[0])
+    assert.match(documentation, /<h1>API Docs<\/h1>/)
+    assert.match(toText(documentation), /Piyuo Counter Sample Server demonstrates the upload contract/)
 
-    await Promise.all([privateServer.waitReady(), demoServer.waitReady()])
-    console.log('Checking upload retry after a private production restart...')
-    const restarted = await verifyRestart(privateServer, startPrivate, privateDataDir, fixture)
-    console.log('Checking private production instance...')
-    await verifyPrivate(restarted, fixture)
-    console.log('Checking demo production instance...')
-    await verifyDemo(demoServer, fixture)
+    console.log('Checking uploads and retry after a production restart...')
+    const restarted = await verifyRestart(server, start, dataDir, fixture)
+    console.log('Checking public projections and bundled sample data...')
+    await verifyDemo(restarted, sentinels)
     console.log('Production smoke checks passed.')
   } finally {
     process.removeListener('SIGINT', onSignal)

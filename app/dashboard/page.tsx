@@ -1,9 +1,8 @@
 import Link from 'next/link'
 import { DashboardFilters, MetricControls } from '@/components/dashboard-filters'
 import { HourlyChart } from '@/components/charts/hourly-chart'
-import { DemoNotice, EmptyDashboard, UnavailableObservations } from '@/components/states'
+import { EmptyDashboard, UnavailableObservations } from '@/components/states'
 import { breakdown, hourlySeries, measurement, percentChange, visibleValue } from '@/lib/analytics/metrics'
-import { config } from '@/lib/config'
 import { comparisons, loadDashboard, targetLabel, type Search } from '@/lib/insights/dashboard'
 import { formatChange, formatMetric, isEvent, metrics, missingSamples, number, observedTime, type Metric } from '@/lib/metric-display'
 import { clockLabel, parseCivil, slot } from '@/lib/observations/civil'
@@ -23,7 +22,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {sample && <div className="source-control"><strong>Sample data</strong><Link href="/dashboard">View uploaded observations</Link></div>}
         {!sample && devices.length > 0 && <Link href="/dashboard?source=sample" className="button secondary">Explore sample data</Link>}
       </div>
-      {config.demo && !sample && <DemoNotice />}
       {selection ? <DashboardContent selection={selection} devices={devices} /> : incomplete ? <UnavailableObservations /> : <EmptyDashboard />}
     </>
   )

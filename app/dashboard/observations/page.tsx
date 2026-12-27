@@ -1,11 +1,10 @@
 import Link from 'next/link'
 import { fiveMinuteSlots, inWindow } from '@/lib/analytics/aggregation'
 import { breakdown, detailValue, measurement, visibleValue } from '@/lib/analytics/metrics'
-import { config } from '@/lib/config'
 import { loadDashboard, query, targetLabel, type Search } from '@/lib/insights/dashboard'
 import { formatMetric, isEvent, metrics, missingSamples, number, observedTime } from '@/lib/metric-display'
 import { clockLabel, parseCivil } from '@/lib/observations/civil'
-import { DemoNotice, EmptyDashboard, UnavailableObservations } from '@/components/states'
+import { EmptyDashboard, UnavailableObservations } from '@/components/states'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Observation detail' }
@@ -26,7 +25,6 @@ export default async function Observations({ searchParams }: { searchParams: Pro
   const event = isEvent(metric)
   const value = visibleValue(measured, 'rate')
   const subtotal = visibleValue(measured, 'count')
-  const rawAllowed = sample || config.rawInspection
   const availableHours = [...new Set(primary.map(row => row.hour))]
   const index = availableHours.indexOf(hour)
   const detail = (next: number) => url({ hour: String(next) }, '/dashboard/observations')
@@ -39,7 +37,6 @@ export default async function Observations({ searchParams }: { searchParams: Pro
         </div>
         {sample && <div className="source-control"><strong>Sample data</strong><Link href="/dashboard">View uploaded observations</Link></div>}
       </div>
-      {config.demo && !sample && <DemoNotice />}
       {selected.primaryUnavailable ? <>
         <p>{dateLabel.format(parseCivil(date)!)} · {clockLabel(start)}–{clockLabel(start + 60)}</p>
         <UnavailableObservations selectedDay />
@@ -85,9 +82,9 @@ export default async function Observations({ searchParams }: { searchParams: Pro
               : <>Maximum recorded slot value = {formatMetric(value, metric, target, 'rate')}</>}
         </p>}
         {event && <p className="subtle">Rates use observation-level coverage. A stored zero-coverage slot can contain a recorded count, but cannot produce a rate by itself.</p>}
-        {rawAllowed && rows.length > 0 && <details className="disclosure">
+        {sample && rows.length > 0 && <details className="disclosure">
           <summary>Inspect JSON</summary>
-          <p>Reconstructed selection of stored observations for this hour.</p>
+          <p>Sample observations for this hour.</p>
           <pre>{JSON.stringify({ schema: 2, observations: rows }, null, 2)}</pre>
         </details>}
       </section>}

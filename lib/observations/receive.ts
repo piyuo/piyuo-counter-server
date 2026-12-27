@@ -1,5 +1,4 @@
 import 'server-only'
-import { timingSafeEqual } from 'node:crypto'
 import { parseUpload } from './validation'
 import { StorageError, type ObservationStore } from '@/lib/storage/filesystem'
 
@@ -53,30 +52,21 @@ function reply(status: number, error?: string) {
     status,
     headers: {
       'Cache-Control': 'no-store',
-      ...(status === 401 ? { 'WWW-Authenticate': 'Bearer' } : {}),
       ...(status === 429 ? { 'Retry-After': '6' } : {}),
     },
   })
 }
 
-export function createUploadHandler(store: ObservationStore, { demo, uploadToken }: { demo: boolean; uploadToken: string }) {
+export function createUploadHandler(store: ObservationStore) {
   let readers = 0
   let tokens = 30
   let refill = Date.now()
-  const expected = Buffer.from('Bearer ' + uploadToken)
   return async (request: Request) => {
-    if (demo && !uploadToken) return reply(503, 'Demo upload admission is disabled')
-    if (uploadToken) {
-      const received = Buffer.from(request.headers.get('authorization') ?? '')
-      if (received.length !== expected.length || !timingSafeEqual(received, expected)) return reply(401, 'Unauthorized')
-    }
-    if (demo) {
-      const now = Date.now()
-      tokens = Math.min(30, tokens + Math.max(0, now - refill) / 6000)
-      refill = Math.max(refill, now)
-      if (tokens < 1) return reply(429, 'Too many uploads')
-      tokens--
-    }
+    const now = Date.now()
+    tokens = Math.min(30, tokens + Math.max(0, now - refill) / 6000)
+    refill = Math.max(refill, now)
+    if (tokens < 1) return reply(429, 'Too many uploads')
+    tokens--
     const media = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
     const encoding = request.headers.get('content-encoding')?.trim().toLowerCase()
     if (media !== 'application/json' || (encoding && encoding !== 'identity')) {
@@ -86,7 +76,7 @@ export function createUploadHandler(store: ObservationStore, { demo, uploadToken
     readers++
     let upload
     try {
-      upload = parseUpload(await readJson(request), demo)
+      upload = parseUpload(await readJson(request))
       if (!upload) return reply(400, 'Invalid payload')
     } catch (error) {
       if (error instanceof RequestError) return reply(error.status, error.message)

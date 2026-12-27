@@ -14,6 +14,7 @@ export function Navigation() {
           {label}
         </Link>
       ))}
+
       <a href="https://github.com/piyuo/piyuo-counter-server">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   )
