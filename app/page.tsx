@@ -8,16 +8,17 @@ export default function Overview() {
     <>
       <section className="hero">
         <h1>Piyuo Counter Sample Server</h1>
-        <p>Learn how to build your own server to receive, store, and visualize traffic observations from Piyuo Counter.</p>
-        <p>This open-source sample is intentionally simple, designed for learning and customization, and not intended for production use.</p>
+        <p>Learn how to build your own traffic analytics server with Piyuo Counter.</p>
+        <p><small>Open source · Simple by design · Not for production use</small></p>
         <a href={demoOrigin}>Open the official demo →</a>
       </section>
 
       <section className="panel connection">
         <div className="section-heading">
-          <h2>Send a test upload to the official demo</h2>
-          <p>Uploads may be publicly accessible. Use only data suitable for a public demo.</p>
+          <h2>Try It Yourself</h2>
+          <p>Connect Piyuo Counter to our public demo server.</p>
         </div>
+        <p className="subtle demo-disclosure">Demo uploads and device IDs are public. Uploaded data may be removed automatically.</p>
         <CopyUrl url={demoOrigin + '/api/upload'} />
         <ol className="steps">
           <li>Open Piyuo Counter and choose <strong>Your Own Server</strong>.</li>

@@ -65,6 +65,7 @@ pre code { padding: 0; background: none; }
 .secondary { border-color: #cdd8e6; background: white; color: #264d7d; }
 .secondary:hover { background: var(--tint); }
 .connection { max-width: 790px; }
+.demo-disclosure { margin-bottom: .5rem; }
 .connection .actions { margin-top: 22px; }
 .copy-row { display: flex; gap: 8px; margin-top: 5px; }
 .copy-row input { flex: 1; font-family: ui-monospace, monospace; }
