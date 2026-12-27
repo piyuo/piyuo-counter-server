@@ -1,11 +1,11 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, rmdir, statfs } from 'node:fs/promises'
+import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, statfs } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import { deviceDirectoryKeySchema, observationSchema, type Upload } from '@/docs/server-build/contract'
-import { businessDate, identity, parseCivil, slot } from '@/lib/observations/civil'
-import { config } from '@/lib/config'
+import { businessDate, identity, parseCivil, shiftDate, slot } from '@/lib/observations/civil'
+import { dataDirectory } from '@/server.config'
 
 const utc = z.string().datetime({ precision: 3 })
 const dailySchema = z.object({
@@ -14,10 +14,9 @@ const dailySchema = z.object({
   deviceId: deviceDirectoryKeySchema,
   businessDate: z.string(),
   lastAcceptedAtUtc: utc,
-  publicAlias: z.string().regex(/^device-[0-9a-f]{32}$/).optional(),
+  publicAlias: z.string().regex(/^device-[0-9a-f]{32}$/),
   records: z.array(z.object({
     observation: observationSchema,
-    firstReceivedAtUtc: utc,
     projectId: z.string().optional(),
     assignId: z.string().optional(),
   })).min(1).max(576),
@@ -27,12 +26,11 @@ export type DailyFile = z.infer<typeof dailySchema>
 type DayKey = { deviceId: string; date: string }
 type AvailableDay = { daily: DailyFile; bytes: number }
 type UnavailableDay = DayKey & { bytes: number | null; code: 'unsafe-path' | 'invalid-day' | 'filesystem-error' }
-const retentionMs = 7 * 24 * 60 * 60 * 1000
 const tempPattern = /^\.piyuo-[0-9a-f-]{36}\.tmp$/
 const maxPending = 16
 
 export class StorageError extends Error {
-  constructor(readonly code: 'busy' | 'quota' | 'unsafe-path' | 'invalid-day' | 'disk-full' | 'filesystem-error') {
+  constructor(readonly code: 'busy' | 'day-too-large' | 'unsafe-path' | 'invalid-day' | 'disk-full' | 'filesystem-error') {
     super(code)
   }
 }
@@ -57,11 +55,11 @@ async function syncDirectory(directory: string) {
   }
 }
 
-async function directoryExists(directory: string) {
+async function directoryExists(directory: string, rejectUnsafe = true) {
   const entry = await ifMissing(() => lstat(directory))
   if (!entry) return false
-  if (!entry.isDirectory()) throw new StorageError('unsafe-path')
-  return true
+  if (rejectUnsafe && !entry.isDirectory()) throw new StorageError('unsafe-path')
+  return entry.isDirectory()
 }
 
 async function ensureDirectory(directory: string) {
@@ -83,12 +81,9 @@ export class ObservationStore {
   private queue: Promise<unknown> = Promise.resolve()
   private pending = 0
   private initialization?: Promise<void>
+  private railwayCleanupDay?: string
 
-  constructor(
-    root: string,
-    private readonly demo: boolean,
-    private readonly quotaBytes = 100_000_000,
-  ) {
+  constructor(root: string) {
     this.root = path.resolve(root)
   }
 
@@ -127,21 +122,20 @@ export class ObservationStore {
       if (!create) return null
       await this.createRoot()
     }
-    const [year, month, day] = date.split('-')
-    let directory = this.root
-    for (const segment of [deviceId, year, month]) {
-      directory = path.join(directory, segment)
-      if (create) await ensureDirectory(directory)
-      else if (!await directoryExists(directory)) return null
-    }
-    const file = path.join(directory, day + '.json')
+    const directory = path.join(this.root, deviceId)
+    if (create) await ensureDirectory(directory)
+    else if (!await directoryExists(directory)) return null
+
+    const file = path.join(directory, date + '.json')
     const existing = await ifMissing(() => lstat(file))
     if (existing && !existing.isFile()) throw new StorageError('unsafe-path')
     return { file, directory, existing }
   }
 
   private async readDay(file: string, deviceId: string, date: string) {
-    const bytes = await ifMissing(() => readFile(file))
+    const bytes = await ifMissing(() => readFile(file)).catch(() => {
+      throw new StorageError('filesystem-error')
+    })
     if (!bytes) return null
     let daily: DailyFile
     try {
@@ -151,8 +145,7 @@ export class ObservationStore {
     }
     const keys = new Set(daily.records.map(row => identity(row.observation)))
     if (daily.deviceId !== deviceId || daily.businessDate !== date || keys.size !== daily.records.length ||
-        (this.demo && !daily.publicAlias) ||
-        daily.records.some(row => businessDate(row.observation) !== date || row.firstReceivedAtUtc > daily.lastAcceptedAtUtc)) {
+        daily.records.some(row => businessDate(row.observation) !== date)) {
       throw new StorageError('invalid-day')
     }
     return { daily, bytes: bytes.length }
@@ -172,20 +165,12 @@ export class ObservationStore {
     }
   }
 
-  private async *months(deviceId?: string) {
+  private async *devices(deviceId?: string) {
     if (!await this.checkRoot()) return
     for (const device of deviceId ? [deviceId] : await readdir(this.root)) {
       if (!deviceDirectoryKeySchema.safeParse(device).success) continue
-      const deviceDir = path.join(this.root, device)
-      if (!await directoryExists(deviceDir)) continue
-      for (const year of await ifMissing(() => readdir(deviceDir)) ?? []) {
-        if (!/^\d{4}$/.test(year) || !await directoryExists(path.join(deviceDir, year))) continue
-        for (const month of await ifMissing(() => readdir(path.join(deviceDir, year))) ?? []) {
-          if (!/^(0[1-9]|1[0-2])$/.test(month)) continue
-          const directory = path.join(deviceDir, year, month)
-          if (await directoryExists(directory)) yield { device, prefix: year + '-' + month, directory }
-        }
-      }
+      const directory = path.join(this.root, device)
+      if (await directoryExists(directory, false)) yield { device, directory }
     }
   }
 
@@ -200,30 +185,16 @@ export class ObservationStore {
       }
       return
     }
-    for await (const { device, prefix, directory } of this.months(deviceId)) {
+    for await (const { device, directory } of this.devices(deviceId)) {
       for (const name of await ifMissing(() => readdir(directory)) ?? []) {
-        if (!/^\d{2}\.json$/.test(name)) continue
-        const date = prefix + '-' + name.slice(0, 2)
-        if (!parseCivil(date)) continue
-        yield { deviceId: device, date }
+        if (!name.endsWith('.json')) continue
+        const date = name.slice(0, -5)
+        if (parseCivil(date)) yield { deviceId: device, date }
       }
     }
   }
 
-  private retained(daily: DailyFile, now: number) {
-    return this.demo
-      ? daily.records.filter(row => now - Date.parse(row.firstReceivedAtUtc) < retentionMs)
-      : daily.records
-  }
-
-  async deviceIds() {
-    await this.initialize()
-    const ids = new Set<string>()
-    for await (const { deviceId } of this.dayKeys()) ids.add(deviceId)
-    return [...ids].sort((a, b) => a.localeCompare(b))
-  }
-
-  async list({ deviceId, date, now = Date.now() }: { deviceId?: string; date?: string; now?: number } = {}) {
+  async list({ deviceId, date }: { deviceId?: string; date?: string } = {}) {
     await this.initialize()
     const files: AvailableDay[] = []
     const unavailable: UnavailableDay[] = []
@@ -233,8 +204,7 @@ export class ObservationStore {
       if ('code' in entry) {
         unavailable.push(entry)
       } else {
-        const { daily, bytes } = entry
-        files.push({ daily: { ...daily, records: this.retained(daily, now) }, bytes })
+        files.push(entry)
       }
     }
     if (unavailable.length) console.warn('storage-list: unavailable-day', unavailable.length)
@@ -261,72 +231,59 @@ export class ObservationStore {
     }
   }
 
-  private async removeEmptyDirectories(directory: string) {
-    for (let candidate = directory; candidate !== this.root; candidate = path.dirname(candidate)) {
-      try {
-        await rmdir(candidate)
-        await syncDirectory(path.dirname(candidate))
-      } catch (error) {
-        if (['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? '')) return
-        throw error
+  private async cleanupRailway() {
+    if (!process.env.RAILWAY_REPLICA_ID || process.env.NODE_ENV === 'test' ||
+        process.env.NEXT_PHASE === 'phase-production-build') return
+    // The Railway demo prunes whole business days once per UTC calendar day.
+    const today = new Date().toISOString().slice(0, 10)
+    if (this.railwayCleanupDay && today <= this.railwayCleanupDay) return
+    const cutoff = shiftDate(today, -30)
+    if (!cutoff) return
+    this.railwayCleanupDay = today
+
+    let failures = 0
+    try {
+      for await (const { directory } of this.devices()) {
+        const entries = await ifMissing(() => readdir(directory, { withFileTypes: true })) ?? []
+        let changed = false
+        for (const entry of entries) {
+          if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+          const date = entry.name.slice(0, -5)
+          if (date >= cutoff || !parseCivil(date)) continue
+          try {
+            await rm(path.join(directory, entry.name))
+            changed = true
+          } catch {
+            failures++
+          }
+        }
+        if (changed) await syncDirectory(directory)
       }
+    } catch {
+      failures++
     }
+    if (failures) console.warn('storage-railway-cleanup: filesystem-error', failures)
   }
 
-  private async sweep(now: number, incoming?: DayKey) {
-    let totalBytes = 0
-    let unknownBytes = false
-    let unavailable = 0
-    let alias: string | undefined
-    let existing: AvailableDay | undefined
-    let incomingError: UnavailableDay['code'] | undefined
-    for await (const day of this.dayKeys()) {
+  private async findDeviceAlias(deviceId: string) {
+    for await (const day of this.dayKeys(deviceId)) {
       const entry = await this.inspectDay(day)
-      if (!entry) continue
-      const isIncoming = incoming?.deviceId === day.deviceId && incoming.date === day.date
-      if ('code' in entry) {
-        unavailable++
-        if (entry.bytes === null) unknownBytes = true
-        else totalBytes += entry.bytes
-        if (isIncoming) incomingError = entry.code
-        continue
-      }
-      const { daily } = entry
-      const records = this.retained(daily, now)
-      if (records.length !== daily.records.length) {
-        const location = await this.resolveDay(day.deviceId, day.date)
-        if (!location?.existing) continue
-        if (!records.length) {
-          await rm(location.file)
-          await syncDirectory(location.directory)
-          await this.removeEmptyDirectories(location.directory)
-          continue
-        }
-        entry.daily = { ...daily, records }
-        const data = JSON.stringify(entry.daily)
-        await this.atomicWrite(location, data)
-        entry.bytes = Buffer.byteLength(data)
-      }
-      totalBytes += entry.bytes
-      if (incoming?.deviceId === day.deviceId) alias = daily.publicAlias
-      if (isIncoming) existing = entry
+      if (entry && 'daily' in entry) return entry.daily.publicAlias
     }
-    if (unavailable) console.warn('storage-retention: unavailable-day', unavailable)
-    if (incomingError) throw new StorageError(incomingError)
-    if (incoming && unknownBytes) throw new StorageError('filesystem-error')
-    return { totalBytes, alias, existing }
+    return 'device-' + randomUUID().replaceAll('-', '')
   }
 
   initialize() {
     this.initialization ??= (async () => {
-      for await (const { directory } of this.months()) {
-        for (const filename of await ifMissing(() => readdir(directory)) ?? []) {
-          if (!tempPattern.test(filename)) continue
-          const temporary = path.join(directory, filename)
-          if ((await ifMissing(() => lstat(temporary)))?.isFile()) await rm(temporary, { force: true })
+      for await (const { directory } of this.devices()) {
+        const entries = await ifMissing(() => readdir(directory, { withFileTypes: true })) ?? []
+        for (const entry of entries) {
+          if (entry.isFile() && tempPattern.test(entry.name)) {
+            await rm(path.join(directory, entry.name), { force: true })
+          }
         }
       }
-      if (this.demo) await this.sweep(Date.now())
+      await this.cleanupRailway()
     })().catch(error => {
       this.initialization = undefined
       throw error
@@ -340,6 +297,7 @@ export class ObservationStore {
     this.pending++
     const commit = this.queue.then(async () => {
       await this.initialize()
+      await this.cleanupRailway()
       return this.merge(upload, now)
     })
     this.queue = commit.catch(() => {})
@@ -355,19 +313,12 @@ export class ObservationStore {
     const date = businessDate(observations[0])
     const receipt = new Date(now).toISOString()
     const location = await this.resolveDay(deviceId, date)
-    const { totalBytes, alias, existing } = this.demo
-      ? await this.sweep(now, { deviceId, date })
-      : {
-          totalBytes: 0,
-          alias: undefined,
-          existing: location?.existing ? await this.readDay(location.file, deviceId, date) : null,
-        }
-    const old = existing?.daily
+    const old = location?.existing ? (await this.readDay(location.file, deviceId, date))?.daily : undefined
     const records = new Map(old?.records.map(row => [identity(row.observation), row]))
     const before = records.size
     for (const observation of observations) {
       const key = identity(observation)
-      if (!records.has(key)) records.set(key, { observation, firstReceivedAtUtc: receipt, projectId, assignId })
+      if (!records.has(key)) records.set(key, { observation, projectId, assignId })
     }
     const data = JSON.stringify({
       fileVersion: 1,
@@ -375,14 +326,11 @@ export class ObservationStore {
       deviceId,
       businessDate: date,
       lastAcceptedAtUtc: old && old.lastAcceptedAtUtc > receipt ? old.lastAcceptedAtUtc : receipt,
-      publicAlias: old?.publicAlias ?? alias ?? (this.demo ? 'device-' + randomUUID().replaceAll('-', '') : undefined),
+      publicAlias: old?.publicAlias ?? await this.findDeviceAlias(deviceId),
       records: [...records.values()].sort(sortRecords),
     } satisfies DailyFile)
-    const bytes = Buffer.byteLength(data)
-    if (this.demo && (bytes > 16 * 1024 * 1024 || totalBytes - (existing?.bytes ?? 0) + bytes > this.quotaBytes)) {
-      throw new StorageError('quota')
-    }
-    const destination = await this.resolveDay(deviceId, date, true)
+    if (Buffer.byteLength(data) > 16 * 1024 * 1024) throw new StorageError('day-too-large')
+    const destination = location ?? await this.resolveDay(deviceId, date, true)
     if (!destination) throw new StorageError('unsafe-path')
     await this.atomicWrite(destination, data)
     return records.size - before
@@ -391,5 +339,6 @@ export class ObservationStore {
 
 const processStores = globalThis as typeof globalThis & { piyuoStores?: Map<string, ObservationStore> }
 const stores = processStores.piyuoStores ??= new Map<string, ObservationStore>()
-export const store = stores.get(config.dataDir) ?? new ObservationStore(config.dataDir, config.demo)
-stores.set(config.dataDir, store)
+const root = path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR || dataDirectory)
+export const store = stores.get(root) ?? new ObservationStore(root)
+stores.set(root, store)

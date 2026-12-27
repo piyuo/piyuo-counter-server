@@ -1,10 +1,12 @@
 # Upload protocol and observation model
 
+Piyuo Counter Sample Server demonstrates the upload contract for developers building their own receiver. Start with the example request below, then follow how the sample validates the payload, commits observations, and acknowledges the upload. Production use is outside the sample’s scope.
+
 ## HTTP exchange
 
-Configure **Your Own Server** in Piyuo Counter and enter the full **Server URL**, including the endpoint path. The current app performs `POST Uri.parse(url)` against that URL. The URL validator trims input when checking it, requires a hostname and an `http` or `https` scheme, and performs no network probe. The app does not append a path, project ID, device ID, or query parameters. Use the reference route `POST /api/upload`. For a phone, use the computer's reachable LAN address and port, or a reachable HTTPS endpoint. `localhost` on the phone refers to the phone. Copy the actual configured URL from the reference server's Overview, and call out LAN reachability and firewall requirements. Use HTTPS for public traffic and bearer credentials.
+Configure **Your Own Server** in Piyuo Counter and enter the full **Server URL**, including the endpoint path. The current app performs `POST Uri.parse(url)` against that URL. The URL validator trims input when checking it, requires a hostname and an `http` or `https` scheme, and performs no network probe. The app does not append a path, project ID, device ID, or query parameters. Use the reference route `POST /api/upload`. For a phone, use the computer's reachable LAN address and port, or a reachable HTTPS endpoint. `localhost` on the phone refers to the phone. The Overview shows the official demo URL. For your local server, use its reachable address with the same endpoint path. Use HTTPS for public traffic and bearer credentials.
 
-To verify a real device, save the URL, start monitoring, let a five-minute window close, and wait for the scheduled upload or trigger the app's Upload Now action. Check the accepted receipt and sample slot in the Overview and Dashboard. Saving a syntactically valid URL in the app does not confirm reachability.
+To verify a real device, save the URL, start monitoring, let a five-minute window close, and wait for the scheduled upload or trigger the app's Upload Now action. Open the Dashboard on the server you uploaded to and look for the stored observation. Saving a syntactically valid URL in the app does not confirm reachability.
 
 The app sends raw UTF-8 JSON bytes with `Content-Type: application/json`, without request compression or a custom idempotency header. A nonempty configured token produces `Authorization: Bearer <token>`. An empty token omits the header. There is no required `Accept` header or separate challenge, handshake, or login protocol. Personal Custom onboarding saves an empty token. A user can add a token later in settings. Business modes can carry tokens from invitation configuration. Personal Piyuo Cloud has its own generated URL and token policy. Its URL is unrelated to the custom server. Mobile uploads need no browser CORS handling. Restrict any browser CORS policy to an explicit use case.
 
@@ -21,7 +23,7 @@ A successful response can optionally carry `data` with `detection`, `detectionPa
 
 ### Complete request and responses
 
-The following request file is byte-ready synthetic JSON serialized by Dart. The fixture sender's business clock is independent of the server timezone. Use the command with a running local Next.js server from the handoff directory. For a bearer-enabled configuration, add `-H "Authorization: Bearer $PIYUO_UPLOAD_TOKEN"` using a locally provisioned token. [Single observation request](fixtures/normal.upload.json) · [Complete 288-slot day](fixtures/complete-day.upload.json)
+The following request file is byte-ready synthetic JSON serialized by Dart. The fixture sender's business clock is independent of the server timezone. Use the command with a running local Next.js server from the handoff directory. This sample server accepts uploads without a token. [Single observation request](fixtures/normal.upload.json) · [Complete 288-slot day](fixtures/complete-day.upload.json)
 
 ```sh
 curl -i http://localhost:3000/api/upload \
@@ -43,19 +45,19 @@ Content-Type: application/json
 {"v":1,"ok":false,"error":"Invalid payload","data":null}
 ```
 
-Return `400` for malformed JSON, unsupported schema versions, invalid fields, and mixed dates. Use `408` when reading the request times out, `415` for an unsupported media type or content encoding, `413` for the request byte cap, `401` for missing or invalid credentials on a protected route, `429` for rate limits, and `503` for temporary storage unavailability or quota exhaustion. These are reference-server choices. Return a bounded error description for integrators. Never report partial persistence as success. Return `200` for a valid retry containing only previously saved slots, after confirming the existing committed data. HTTP-level examples and expected interpretations are in [protocol cases](fixtures/protocol.json).
+Return `400` for malformed JSON, unsupported schema versions, invalid fields, and mixed dates. Use `408` when reading the request times out, `415` for an unsupported media type or content encoding, `413` for the request byte cap, `429` for rate limits, and `503` for temporary storage unavailability or insufficient disk space. These are reference-server choices. Return a bounded error description for integrators. Never report partial persistence as success. Return `200` for a valid retry containing only previously saved slots, after confirming the existing committed data. HTTP-level examples and expected interpretations are in [protocol cases](fixtures/protocol.json).
 
-### Private and demo request limits
+### Request limits
 
-| Limit | Private | Demo |
-|---|---|---|
-| Uncompressed UTF-8 JSON request body | 8 MiB (8,388,608 bytes) | 8 MiB (8,388,608 bytes) |
-| Observations per request | 1,008, from one business date | 1,008, from one business date |
-| Areas per observation | Governed by the request byte limit | 32 including Global |
-| Decoded area name | Governed by the request byte limit | 128 UTF-8 bytes |
-| Decoded project ID and assignment ID | Governed by the request byte limit | 256 UTF-8 bytes each, when present |
+| Limit | Sample server |
+|---|---|
+| Uncompressed UTF-8 JSON request body | 8 MiB (8,388,608 bytes) |
+| Observations per request | 1,008, from one business date |
+| Areas per observation | 32 including Global |
+| Decoded area name | 128 UTF-8 bytes |
+| Decoded project ID and assignment ID | 256 UTF-8 bytes each, when present |
 
-Count the bytes of the complete serialized JSON you send, including the device ID, optional metadata, array delimiters, commas, and JSON escapes. The demo string limits count the UTF-8 bytes of each decoded value separately. For example, 42 copies of `界` followed by `é` occupy 128 bytes and adding one ASCII character exceeds the demo area-name limit. A body over the limit returns `413` before persistence. A demo field over its limit returns `400` even if the request body fits. Splitting a date can resolve a body-size rejection, while a field outside policy requires an endpoint that accepts the original value. Demo rate and storage limits also apply. [Payload measurements and operating limits](filesystem.md#initial-payload-measurements)
+Count the bytes of the complete serialized JSON you send, including the device ID, optional metadata, array delimiters, commas, and JSON escapes. The string limits count the UTF-8 bytes of each decoded value separately. For example, 42 copies of `界` followed by `é` occupy 128 bytes and adding one ASCII character exceeds the area-name limit. A body over the limit returns `413` before persistence. A field over its limit returns `400` even if the request body fits. Splitting a date can resolve a body-size rejection, while a field outside policy requires an endpoint that accepts the original value. Rate and storage limits also apply. [Payload measurements and operating limits](filesystem.md#initial-payload-measurements)
 
 ### Batching, scheduling and retry
 
@@ -66,7 +68,7 @@ Count the bytes of the complete serialized JSON you send, including the device I
 - Default cadence is 60 wall-clock minutes. The scheduler calculates the next strict cadence multiple in local minutes since midnight and adds the stable initial device jitter, 0–180 seconds inclusive. It rolls over to the next local date when necessary. Monitoring starts the periodic scheduler and teardown stops it. Cadence is resolved dynamically, and each scheduled run settles before the next timer is scheduled. The scheduled tick guard is not a global mutex against direct sends or all manual invocations. There is no explicit per-request timeout in the current transport. Platform/network clients can still time out.
 - The worker marks only the rows in an accepted request uploaded, after response processing. It stops a drain at the first failed request. Previously acknowledged rows stay uploaded. The failed request and unsent rows, including later dates, stay pending for a later run. A crash, missed response or local queue-update failure can result in a retry after the server committed the batch. Resending the same identities preserves their first committed values. A later configured server can receive pending rows because the queue rows do not bind a destination. Acknowledgment applies to the whole request.
 - If a single observation and its envelope exceed the byte budget, the byte-bounded sender reports the size failure without sending that request. The row remains pending and later rows wait. Upload Now and manual resend show the local size detail, which is also recorded in upload history. A remote rejection, including a lower limit enforced by a proxy, a demo policy rejection or unavailable storage, still appears as a server rejection. Use the server HTTP status and deployment limits to diagnose it before retrying.
-- Each queue run first prunes observations older than seven days from **enqueue** and upload logs older than seven days from the attempt, including previously uploaded rows. Retries leave the original enqueue time in place. An undelivered row can expire before recovery and is then unavailable for queue retry or resend. Demo server retention is measured separately from first receipt.
+- Each queue run first prunes observations older than seven days from **enqueue** and upload logs older than seven days from the attempt, including previously uploaded rows. Retries leave the original enqueue time in place. An undelivered row can expire before recovery and is then unavailable for queue retry or resend.
 - Manual resend is a one-shot sequence for selected rows still in the queue, including previously uploaded rows. It stops at the first failed request and earlier requests may already be committed. It leaves queue timestamps and pending status as they were, so retry the selection while the rows are still available. Local analytics is stored separately.
 
 ### Identity and metadata

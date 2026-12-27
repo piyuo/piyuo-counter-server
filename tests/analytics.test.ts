@@ -154,7 +154,10 @@ it.each([
     const [year, month, day] = civilDate.split('-').map(Number)
     return {
       ...fixtureRow, year, month, day, hour, minute, coveredSeconds,
-      areas: fixtureRow.areas.map(area => area.areaId === 0 ? { ...area, passBy } : area),
+      areas: fixtureRow.areas.map(area => ({
+        ...area, areaName: area.areaId === 0 ? 'Entire Scene' : 'Area ' + area.areaId,
+        passBy: area.areaId === 0 ? passBy : area.passBy,
+      })),
     }
   }
   const current = [row(date, 8, 0, 2, 300), row(date, 9, 55, 8, 180)]
@@ -163,12 +166,12 @@ it.each([
   const afterCutoff = row(comparisonDate, 10, 5, 30, 300)
   const root = await mkdtemp(path.join(tmpdir(), 'piyuo-comparison-'))
   try {
-    const store = new ObservationStore(root, false)
+    const store = new ObservationStore(root)
     await store.commit({ ...upload, observations: current })
     await store.commit({ ...upload, observations: [...prior, atCutoff, afterCutoff] })
     const { selection } = await loadDashboard({
-      device: upload.deviceId, date, comparison, target: 'people', area: '0', metric: 'passBy', mode: 'count',
-    }, false, store, false)
+      device: (await store.list()).files[0].daily.publicAlias, date, comparison, target: 'people', area: '0', metric: 'passBy', mode: 'count',
+    }, false, store)
     expect(selection).toMatchObject({ date, comparison, comparisonDate, cutoff: 600, primary: current, previous: prior })
 
     const { primary, previous, area, metric, mode } = selection!
@@ -248,7 +251,7 @@ describe('Numeric bounds', () => {
     const root = await mkdtemp(path.join(tmpdir(), 'piyuo-numeric-range-'))
     try {
       const date = businessDate(source)
-      const post = createUploadHandler(new ObservationStore(root, false), { demo: false, uploadToken: '' })
+      const post = createUploadHandler(new ObservationStore(root))
       const send = (observations: typeof upload.observations) => post(new Request('http://localhost/api/upload', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...upload, observations }),
       }))
@@ -261,12 +264,15 @@ describe('Numeric bounds', () => {
       } else {
         expect((await send([first, next, zero])).status).toBe(200)
       }
-      const search = { device: upload.deviceId, target: source.target, date }
-      const reopened = new ObservationStore(root, false)
-      const { selection, incomplete } = await loadDashboard(search, false, reopened, false)
-      const { selection: detail } = await loadDashboard(search, true, reopened, false)
+      const reopened = new ObservationStore(root)
+      const search = { device: (await reopened.list()).files[0].daily.publicAlias, target: source.target, date }
+      const { selection, incomplete } = await loadDashboard(search, false, reopened)
+      const { selection: detail } = await loadDashboard(search, true, reopened)
       expect(incomplete).toBe(false)
-      expect(selection?.primary).toEqual([first, next, zero])
+      expect(selection?.primary).toEqual([first, next, zero].map(observation => ({
+        ...observation,
+        areas: observation.areas.map(area => ({ ...area, areaName: area.areaId === 0 ? 'Entire Scene' : 'Area ' + area.areaId })),
+      })))
       expect(detail?.primary).toEqual(selection?.primary)
 
       const primary = selection!.primary

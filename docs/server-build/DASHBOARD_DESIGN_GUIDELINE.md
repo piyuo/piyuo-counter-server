@@ -1,4 +1,4 @@
-# Piyuo Counter Server — Dashboard Design Guideline
+# Piyuo Counter Sample Server Dashboard Design Guide
 
 **Status:** Version 1 implementation guideline  
 **Audience:** Coding agent implementing `piyuo-counter-server`  
@@ -21,52 +21,13 @@ The Technical Build Guide is authoritative for wire fields, formulas and test fi
 
 ## 3. Navigation and pages
 
-Persistent header: **Piyuo Counter Server** | Overview | Dashboard | API Docs | GitHub.
+The header links to Download Piyuo Counter App, Overview, Dashboard, API Docs, and GitHub. The overview displays **Piyuo Counter Sample Server**.
 
-Overview explains connection and ingestion status. Dashboard explores observations. API Docs documents the actual upload contract and examples. GitHub links to the repository. No Railway branding, SDK or hosting-specific UI.
+Overview explains how to connect to the official demo. Dashboard explores observations. API Docs documents the actual upload contract and examples. GitHub links to the repository. No Railway branding, SDK or hosting-specific UI.
 
-## 4. Overview — no observations
+## 4. Overview
 
-```text
-Piyuo Counter Server        Overview  Dashboard  API Docs  GitHub
------------------------------------------------------------------
-Your traffic. Your server.
-Receive, store and explore Piyuo Counter observations.
-Open source · Local filesystem · No database
-
-+---------------------------------------------------------------+
-| Waiting for observations                                      |
-| No observation data has been received yet.                    |
-|                                                               |
-| Upload server URL                                             |
-| [ configured reachable URL /api/upload              ] [Copy] |
-|                                                               |
-| 1. Open Piyuo Counter.                                        |
-| 2. Choose Your Own Server.                                    |
-| 3. Enter the full server URL.                                 |
-| 4. Start monitoring; wait for a completed five-minute slot    |
-|    and scheduled upload, or use Upload Now.                   |
-+---------------------------------------------------------------+
-[API documentation]                  [Explore sample data]
-```
-
-Use the actual configured public or LAN-reachable URL; never hardcode an example IP as the real endpoint. Explain that localhost on a phone refers to the phone, that LAN/firewall access may be required, and that saving a URL does not prove connectivity. Do not show zero-filled KPIs. Distinguish no uploads from storage errors. Sample data is an explicit separate source.
-
-## 5. Overview — with observations
-
-```text
-Observation server
-[ Devices: 2 ] [ Retained observations: 1,428 ] [ Stored: 486 KB ]
-
-Devices
-Device 01   People, Vehicles   864 observations   Last receipt: ...  >
-Device 02   Vehicles           564 observations   Last receipt: ...  >
-
-Filesystem storage · Observations are stored as local JSON files.
-[Copy upload URL]  [API documentation]  [Explore sample data]
-```
-
-Show actual retained counts and actual file bytes, with their scope clearly labeled. Use a permitted device ID or alias, not invented camera names. Show last accepted server receipt with explicit timezone (UTC is acceptable); a retry can update it. Do not infer online/offline, camera status, or current monitoring from receipts. Selecting a device opens its dashboard.
+Explain the sample’s educational purpose and link to the official demo. Use one connection panel for the copyable upload URL, Counter setup steps, and a note that uploads to the demo may be publicly accessible. End that panel with **Open Dashboard** for uploaded observations **Explore sample data** for bundled observations, and **API Docs** for the upload contract.
 
 ## 6. Traffic Insights — populated dashboard
 
@@ -176,7 +137,7 @@ Enumerate all 12 five-minute slots for an hour, using display-only placeholders 
 | Missing samples | Dash and explanation, e.g. No completed visits |
 | Partial coverage | Show observed time and gaps; do not imply continuous monitoring |
 | Loading | Lightweight skeleton or loading text; preserve filter context |
-| Storage or parsing failure | Show an unreadable selected day or comparison as unavailable. Mark Overview summaries and affected filter choices as incomplete, keep healthy days navigable, and offer a retry for unavailable selections. |
+| Storage or parsing failure | Show an unreadable selected day or comparison as unavailable. Mark affected filter choices as incomplete, keep healthy days navigable, and offer a retry for unavailable selections. |
 
 Sample data must never silently replace an empty uploaded-data selection.
 
@@ -184,24 +145,24 @@ Sample data must never silently replace an empty uploaded-data selection.
 
 Load immutable bundled fixtures through the same analytics functions as uploaded data. Display a persistent Sample data label and an explicit way to return to uploaded observations. Do not use fixture expected results as dashboard inputs or copy samples into DATA_DIR.
 
-Public demo mode uses opaque device aliases and neutral area labels. Do not expose original UUIDs, assignment/project IDs, user-provided area names or credentials in HTML, client props, downloads or logs. Full raw JSON is available only for sample data or appropriately authorized private deployments. Show a clear public-data warning, seven-day viewing retention and best-effort availability; explain periodic physical cleanup. Keep private Piyuo data separate. Follow the Technical Build Guide for limits, retention and authorization. The hosting provider is not part of the UI.
+Uploaded observations use opaque device aliases and neutral area labels. Keep original UUIDs, assignment and project IDs, supplied area names, and credentials out of HTML, client props, downloads, and logs. JSON inspection is available for bundled sample data. See the [filesystem guide](filesystem.md#public-sample-policy) for operating limits.
 
 ## 12. Implementation guidance
 
 Keep filesystem and analytics modules server-only. Use Next.js server components for data retrieval and calculations; pass only the necessary serializable view model to client chart/filter components. Use request-time data rendering or appropriate revalidation so uploads appear on refresh. Do not create a separate REST API solely for the dashboard. POST /api/upload is the integration endpoint. Reuse formatting and metric definitions across cards, chart, tooltip and disclosure.
 
-Suggested components: AppHeader, OverviewEmpty, OverviewStatus, DeviceList, DashboardFilters, MetricCard, HourlyChart, ObservationSummary, ObservationDetail, EmptyState, SampleNotice, DemoNotice. Names are suggestions, not required abstractions.
+Suggested components: AppHeader, DashboardFilters, MetricCard, HourlyChart, ObservationSummary, ObservationDetail, EmptyState, SampleNotice. Names are suggestions, not required abstractions.
 
 ## 13. Version 1 scope
 
-Required: overview states, device/target/area/date filters, recorded totals, hourly rates, weighted means, peaks, hourly charts, yesterday and same-day-last-week comparisons, observation details, authorized JSON inspection, sample mode, API documentation and responsive layouts.
+Required: overview connection instructions, device/target/area/date filters, recorded totals, hourly rates, weighted means, peaks, hourly charts, yesterday and same-day-last-week comparisons, observation details, authorized JSON inspection, sample mode, API documentation and responsive layouts.
 
 Deferred: monthly/yearly average profiles, configurable business periods, recent-hour reconstruction and dwell histogram visualization. Preserve their source-derived technical contracts and fixtures for later use. No account system, live camera UI, database, object storage or cloud-specific integration.
 
 ## 14. Acceptance checklist
 
 - [ ] Empty installation gives actionable connection instructions without fake zero metrics.
-- [ ] Real uploads populate overview and dashboard after refresh.
+- [ ] Real uploads populate the dashboard after refresh.
 - [ ] Device and target selection never mixes incompatible observations.
 - [ ] Entire Scene uses area 0, not a sum of custom areas.
 - [ ] Latest business date is derived from observations, independent of host timezone.

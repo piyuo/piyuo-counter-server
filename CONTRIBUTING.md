@@ -28,7 +28,7 @@ Use the worktree it prints and inspect the branch, staged, unstaged, and untrack
 
 ## Verify and open the PR
 
-- Add focused tests for new behavior and use the [README verification requirements](README.md#development). Run targeted tests while editing and run [the full check](scripts/check.sh) once before pushing application changes. For docs-only changes, verify links, paths, commands, and technical accuracy.
+- Add focused tests for new behavior and use the [development verification commands](docs/server-build/README.md#development). Run targeted tests while editing and run [the full check](scripts/check.sh) once before pushing application changes. For docs-only changes, verify links, paths, commands, and technical accuracy.
 - Fix the cause of check failures. Never weaken tests, lint, type, commitlint, or CI rules. Ask before changing a suspect check, or changing CI workflows, secrets handling, or stored data formats outside the issue's scope. Explain new dependencies in the PR.
 - Update affected guides, remove stale comments and debug code from your changes, run `git diff --check`, and self-review the diff against the acceptance criteria.
 - Stage only issue files. Use `type(scope): description #123` for later commits, with the same issue number and a header of at most 100 characters. Push with `git push -u origin HEAD`.
