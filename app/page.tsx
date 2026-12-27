@@ -1,16 +1,21 @@
 import { CopyUrl } from '@/components/copy'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 
 const demoOrigin = 'https://piyuo-counter-server-production.up.railway.app'
 
-export default function Overview() {
+export default async function Overview() {
+  const requestHeaders = await headers()
+  const host = requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host')
+  const isOfficialDemo = host?.split(':')[0].toLowerCase() === new URL(demoOrigin).hostname
+
   return (
     <>
       <section className="hero">
         <h1>Piyuo Counter Sample Server</h1>
         <p>Learn how to build your own traffic analytics server with Piyuo Counter.</p>
         <p><small>Open source · Simple by design · Not for production use</small></p>
-        <a href={demoOrigin}>Open the official demo →</a>
+        {!isOfficialDemo && <a href={demoOrigin}>Open the official demo →</a>}
       </section>
 
       <section className="panel connection">
@@ -18,12 +23,12 @@ export default function Overview() {
           <h2>Try It Yourself</h2>
           <p>Connect Piyuo Counter to our public demo server.</p>
         </div>
-        <p className="subtle demo-disclosure">This is a shared public demo. Uploaded observations and device IDs may be publicly accessible and may be removed automatically. For isolated or long-term testing, run the sample server on your own computer.</p>
+        <p className="subtle demo-disclosure">Demo uploads and device IDs are public. Uploaded data may be removed automatically.</p>
         <CopyUrl url={demoOrigin + '/api/upload'} />
         <ol className="steps">
           <li>Open Piyuo Counter and choose <strong>Your Own Server</strong>.</li>
           <li>Paste the URL above.</li>
-          <li>After a five-minute window closes, wait for the scheduled upload or use <strong>Upload Now</strong>.</li>
+          <li>Once a five-minute observation is complete, tap <strong>Upload Now</strong> or wait for automatic upload.</li>
         </ol>
         <div className="actions">
           <Link href="/documentation" className="button secondary">API Docs</Link>
