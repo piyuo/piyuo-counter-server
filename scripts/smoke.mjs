@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { get } from 'node:http'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixturePath = path.join(repoRoot, 'docs/server-build/fixtures/normal.upload.json')
 const nextBin = path.join(repoRoot, 'node_modules/next/dist/bin/next')
+const demoOrigin = 'https://piyuo-counter-server-production.up.railway.app'
 
 const args = new Set(process.argv.slice(2))
 for (const arg of args) {
@@ -148,13 +150,17 @@ function startServer({ dataDir, port }) {
   }
 }
 
-async function fetchHtml(origin, route) {
-  const response = await fetch(origin + route, {
-    headers: { Accept: 'text/html' },
-    signal: AbortSignal.timeout(10_000),
+async function fetchHtml(origin, route, headers = {}) {
+  const response = await new Promise((resolve, reject) => {
+    get(origin + route, {
+      headers: { Accept: 'text/html', ...headers },
+      signal: AbortSignal.timeout(10_000),
+    }, resolve).on('error', reject)
   })
-  assert.equal(response.status, 200, `Expected 200 for HTML ${route}, got ${response.status}`)
-  const body = await response.text()
+  assert.equal(response.statusCode, 200, `Expected 200 for HTML ${route}, got ${response.statusCode}`)
+  response.setEncoding('utf8')
+  let body = ''
+  for await (const chunk of response) body += chunk
   return body
 }
 
@@ -406,7 +412,14 @@ async function main() {
     assert.ok(header, 'expected the site header')
     assert.match(header, /<a href="https:\/\/piyuo\.com"[^>]*>Download Piyuo Counter App<\/a>/)
     assert.ok(extractHrefs(header, 'https://github.com/piyuo/piyuo-counter-server').length)
-    assert.ok(extractHrefs(overview, 'https://piyuo-counter-server-production.up.railway.app').length)
+    assert.deepEqual(extractHrefs(overview, demoOrigin), [demoOrigin])
+    const demoHost = new URL(demoOrigin).host
+    const officialDemo = await fetchHtml(server.origin, '/', { Host: demoHost })
+    assert.deepEqual(extractHrefs(officialDemo, demoOrigin), [])
+    const proxiedDemo = await fetchHtml(server.origin, '/', { 'X-Forwarded-Host': demoHost })
+    assert.deepEqual(extractHrefs(proxiedDemo, demoOrigin), [])
+    const otherHost = await fetchHtml(server.origin, '/', { Host: 'counter.example.com' })
+    assert.deepEqual(extractHrefs(otherHost, demoOrigin), [demoOrigin])
     assert.match(overview, /value="https:\/\/piyuo-counter-server-production\.up\.railway\.app\/api\/upload"/)
     assert.match(overview, /<h1>Piyuo Counter Sample Server<\/h1>/)
     assert.match(toText(overview), /Learn how to build your own traffic analytics server with Piyuo Counter\./)
@@ -417,8 +430,10 @@ async function main() {
     const uploadText = toText(uploadPanel)
     assert.match(uploadText, /Try It Yourself/)
     assert.match(uploadText, /Connect Piyuo Counter to our public demo server\./)
-    assert.match(uploadText, /This is a shared public demo\. Uploaded observations and device IDs may be publicly accessible and may be removed automatically\. For isolated or long-term testing, run the sample server on your own computer\. Upload server URL Copy URL/)
-    assert.match(uploadText, /Open Piyuo Counter and choose Your Own Server\s*\. Paste the URL above\. After a five-minute window closes, wait for the scheduled upload or use Upload Now\s*\./)
+    assert.match(uploadText, /Demo uploads and device IDs are public\. Uploaded data may be removed automatically\. Upload server URL Copy URL/)
+    assert.match(uploadText, /Open Piyuo Counter and choose Your Own Server\s*\. Paste the URL above\. Once a five-minute observation is complete, tap Upload Now or wait for automatic upload\./)
+    assert.match(uploadPanel, /<strong>Your Own Server<\/strong>/)
+    assert.match(uploadPanel, /<strong>Upload Now<\/strong>/)
     assert.match(toText(uploadPanel), /Open Dashboard/)
     assert.match(toText(uploadPanel), /Explore sample data/)
     assert.deepEqual(extractHrefs(uploadPanel, '/dashboard'), ['/dashboard', '/dashboard?source=sample'])
