@@ -27,7 +27,7 @@ Overview explains how to connect to the official demo. Dashboard explores observ
 
 ## 4. Overview
 
-Explain the sample’s educational purpose and link to the official demo. Use one connection panel for the copyable upload URL, Counter setup steps, and a note that uploads to the demo may be publicly accessible. End that panel with **Open Dashboard** for uploaded observations **Explore sample data** for bundled observations, and **API Docs** for the upload contract.
+Introduce the sample briefly and link to the official demo. The **Try It Yourself** panel shows the public demo disclosure above the copyable upload URL, followed by the Counter setup steps. Link to **Open Dashboard** for uploaded observations, **Explore sample data** for bundled observations, and **API Docs** for the upload contract.
 
 ## 6. Traffic Insights — populated dashboard
 
