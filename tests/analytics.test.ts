@@ -170,7 +170,7 @@ it.each([
     await store.commit({ ...upload, observations: current })
     await store.commit({ ...upload, observations: [...prior, atCutoff, afterCutoff] })
     const { selection } = await loadDashboard({
-      device: (await store.list()).files[0].daily.publicAlias, date, comparison, target: 'people', area: '0', metric: 'passBy', mode: 'count',
+      device: upload.deviceId, date, comparison, target: 'people', area: '0', metric: 'passBy', mode: 'count',
     }, false, store)
     expect(selection).toMatchObject({ date, comparison, comparisonDate, cutoff: 600, primary: current, previous: prior })
 
@@ -265,7 +265,7 @@ describe('Numeric bounds', () => {
         expect((await send([first, next, zero])).status).toBe(200)
       }
       const reopened = new ObservationStore(root)
-      const search = { device: (await reopened.list()).files[0].daily.publicAlias, target: source.target, date }
+      const search = { device: upload.deviceId, target: source.target, date }
       const { selection, incomplete } = await loadDashboard(search, false, reopened)
       const { selection: detail } = await loadDashboard(search, true, reopened)
       expect(incomplete).toBe(false)

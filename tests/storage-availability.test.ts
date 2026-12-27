@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -29,7 +29,6 @@ const upload = uploadSchema.parse(normal)
 const row = upload.observations[0]
 const [scene, area] = row.areas
 const device = (i: number) => '00000000-0000-4000-8000-' + String(i).padStart(12, '0')
-const alias = (i: number) => 'device-' + String(i).padStart(32, '0')
 const date = (day: number) => '2026-07-' + String(day).padStart(2, '0')
 const filename = (id: string, day: number) => path.join(root, id, date(day) + '.json')
 let root: string
@@ -45,7 +44,48 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-it('bounds reads and parses while preserving device, date, area, target and alias selection', async () => {
+it('defaults to the last file update while preserving independent device histories and explicit links', async () => {
+  const store = new ObservationStore(root)
+  const first = { ...upload, deviceId: device(1) }
+  const second = {
+    ...upload, deviceId: device(2),
+    observations: [{ ...row, areas: [{ ...scene, passBy: 42 }, area] }],
+  }
+  await mkdir(path.dirname(filename(device(3), 13)))
+  expect(await loadDashboard({}, false, store)).toMatchObject({ devices: [], selection: null, incomplete: false })
+  await store.commit(first)
+  expect(await loadDashboard({}, false, store)).toMatchObject({
+    devices: [{ key: first.deviceId, label: first.deviceId }],
+    selection: { device: { key: first.deviceId } },
+  })
+
+  await store.commit(second)
+  await store.commit({ ...first, observations: [{ ...row, day: 14 }] })
+  const older = new Date('2026-07-30T00:00:00Z')
+  const newer = new Date('2026-07-31T00:00:00Z')
+  for (const day of [13, 14]) await utimes(filename(first.deviceId, day), older, older)
+  await utimes(filename(second.deviceId, 13), newer, newer)
+  // The repeat conflicts with device 1's first row and doesn't update activity.
+  expect(await store.commit({ ...second, deviceId: first.deviceId })).toBe(0)
+  const { devices, selection } = await loadDashboard({ device: device(4) }, false, store)
+  expect(devices.map(({ key }) => key)).toEqual([second.deviceId, first.deviceId])
+  expect(selection).toMatchObject({ device: { key: second.deviceId }, date: date(13) })
+  expect(selection?.primary.map(item => item.areas[0].passBy)).toEqual([42])
+
+  const explicit = await loadDashboard({ device: first.deviceId, date: date(13), comparison: 'week' }, false, store)
+  expect(explicit.selection?.device.key).toBe(first.deviceId)
+  expect(explicit.selection?.primary.map(item => item.areas[0].passBy)).toEqual([scene.passBy])
+  const detailUrl = explicit.selection!.url({ hour: String(row.hour) }, '/dashboard/observations')
+  const detail = await loadDashboard(Object.fromEntries(new URL(detailUrl, 'http://localhost').searchParams), true, store)
+  const back = new URL(detail.selection!.url(), 'http://localhost').searchParams
+  expect(Object.fromEntries(back)).toEqual(explicit.selection!.selections)
+  const changes: Record<string, string>[] = [{ date: date(14) }, { area: '7' }, { target: 'vehicle' }, { comparison: 'yesterday' }]
+  for (const change of changes) {
+    expect(new URL(explicit.selection!.url(change), 'http://localhost').searchParams.get('device')).toBe(first.deviceId)
+  }
+})
+
+it('bounds reads and parses while preserving device, date, area and target selection', async () => {
   const timestamp = new Date().toISOString()
   for (let i = 1; i <= 4; i++) {
     const id = device(i)
@@ -53,7 +93,7 @@ it('bounds reads and parses while preserving device, date, area, target and alia
     for (let day = 1; day <= 30; day++) {
       const daily = {
         fileVersion: 1, schema: 2, deviceId: id, businessDate: date(day),
-        lastAcceptedAtUtc: timestamp, publicAlias: alias(i),
+        lastAcceptedAtUtc: timestamp,
         records: [{
           observation: {
             ...row, day, target: day >= 29 ? 'vehicle' : 'people',
@@ -61,7 +101,9 @@ it('bounds reads and parses while preserving device, date, area, target and alia
           },
         }],
       } satisfies DailyFile
-      await writeFile(filename(id, day), JSON.stringify(daily))
+      await writeFile(filename(id, day), JSON.stringify({ ...daily, publicAlias: 'device-' + '0'.repeat(32) }))
+      const modifiedAt = new Date('2026-07-31T12:00:00Z')
+      await utimes(filename(id, day), modifiedAt, modifiedAt)
     }
   }
   const store = new ObservationStore(root)
@@ -76,16 +118,16 @@ it('bounds reads and parses while preserving device, date, area, target and alia
     return result
   }
   await measure(() => store.list(), 120)
-  const search = { device: alias(3), date: date(14), target: 'people', area: String(area.areaId), comparison: 'week' }
+  const search = { device: device(3), date: date(14), target: 'people', area: String(area.areaId), comparison: 'week' }
   const { devices, selection } = await measure(() => loadDashboard(search, false, store), 120)
-  expect(devices.map(item => item.key)).toEqual([alias(1), alias(2), alias(3), alias(4)])
+  expect(devices.map(item => item.key)).toEqual([device(1), device(2), device(3), device(4)])
   expect(selection).toMatchObject({
-    device: { key: alias(3) }, date: date(14), comparisonDate: date(7), area: area.areaId,
+    device: { key: device(3) }, date: date(14), comparisonDate: date(7), area: area.areaId,
     targets: ['people', 'vehicle'], areaOptions: [[0, 'Entire Scene'], [area.areaId, 'Area ' + area.areaId]],
     primary: [{ day: 14 }], previous: [{ day: 7 }],
   })
   expect(selection?.dates).toHaveLength(28)
-  const detail = await measure(() => loadDashboard({ ...search, area: '0' }, true, store), 4)
+  const detail = await measure(() => loadDashboard({ ...search, area: '0' }, true, store), 1)
   expect(detail.selection?.primary).toEqual(selection?.primary)
 })
 
@@ -96,16 +138,14 @@ it('distinguishes unreadable selections and comparisons from missing days and ob
   await store.commit({ ...upload, observations: [zero] })
   await store.commit({ ...upload, deviceId: device(2) })
   await writeFile(filename(upload.deviceId, 13), '{"fileVersion":99}')
-  const { files } = await store.list()
-  const publicAlias = (id: string) => files.find(({ daily }) => daily.deviceId === id)?.daily.publicAlias
-  const search = { device: publicAlias(upload.deviceId), date: date(14), target: 'people', comparison: 'yesterday' }
+  const search = { device: upload.deviceId, date: date(14), target: 'people', comparison: 'yesterday' }
   const { selection } = await loadDashboard(search, false, store)
   expect(selection).toMatchObject({ primaryUnavailable: false, comparisonUnavailable: true, primary: [zero], previous: [] })
   const corrupt = await loadDashboard({ ...search, date: date(13) }, true, store)
   expect(corrupt.selection).toMatchObject({ primaryUnavailable: true, comparisonUnavailable: false, primary: [] })
   const missing = await loadDashboard({ ...search, date: date(12) }, false, store)
   expect(missing.selection).toMatchObject({ primaryUnavailable: false, comparisonUnavailable: false, primary: [] })
-  const other = await loadDashboard({ ...search, device: publicAlias(device(2)), date: date(13) }, false, store)
+  const other = await loadDashboard({ ...search, device: device(2), date: date(13) }, false, store)
   expect(other.selection).toMatchObject({ primaryUnavailable: false, primary: [publicRow] })
   await expect(store.commit(upload)).rejects.toMatchObject({ code: 'invalid-day' })
   expect(await readFile(filename(upload.deviceId, 13), 'utf8')).toBe('{"fileVersion":99}')
@@ -122,19 +162,16 @@ it('isolates an unreadable day from unrelated writes and reports affected compar
 
   const store = new ObservationStore(root)
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const { files, unavailable } = await store.list()
+  const { unavailable } = await store.list()
   expect(unavailable).toEqual([{ deviceId: upload.deviceId, date: date(13), bytes: contents.length, code: 'invalid-day' }])
-  const alias = files[0].daily.publicAlias!
-  const view = await loadDashboard({ device: alias, date: date(14), comparison: 'yesterday' }, false, store)
-  expect(view.selection).toMatchObject({ comparisonUnavailable: true, device: { key: alias } })
-  expect(JSON.stringify(view)).not.toContain(upload.deviceId)
+  const view = await loadDashboard({ device: upload.deviceId, date: date(14), comparison: 'yesterday' }, false, store)
+  expect(view.selection).toMatchObject({ comparisonUnavailable: true, device: { key: upload.deviceId } })
   await expect(store.commit(upload)).rejects.toMatchObject({ code: 'invalid-day' })
   const other = { ...upload, deviceId: device(2) }
   await expect(store.commit(other)).resolves.toBe(1)
   await expect(store.commit({ ...other, observations: [{ ...row, day: 15 }] })).resolves.toBe(1)
   const otherFiles = (await store.list()).files.filter(({ daily }) => daily.deviceId === other.deviceId)
   expect(otherFiles).toHaveLength(2)
-  expect(new Set(otherFiles.map(({ daily }) => daily.publicAlias)).size).toBe(1)
   expect(await readFile(corrupt)).toEqual(contents)
   for (const call of warn.mock.calls) expect(call).toEqual(['storage-list: unavailable-day', 1])
 })

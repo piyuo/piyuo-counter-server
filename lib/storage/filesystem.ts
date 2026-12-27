@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, statfs } from 'node:fs/promises'
+import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, rmdir, statfs } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import { deviceDirectoryKeySchema, observationSchema, type Upload } from '@/docs/server-build/contract'
@@ -14,7 +14,6 @@ const dailySchema = z.object({
   deviceId: deviceDirectoryKeySchema,
   businessDate: z.string(),
   lastAcceptedAtUtc: utc,
-  publicAlias: z.string().regex(/^device-[0-9a-f]{32}$/),
   records: z.array(z.object({
     observation: observationSchema,
     projectId: z.string().optional(),
@@ -24,13 +23,19 @@ const dailySchema = z.object({
 
 export type DailyFile = z.infer<typeof dailySchema>
 type DayKey = { deviceId: string; date: string }
-type AvailableDay = { daily: DailyFile; bytes: number }
+type AvailableDay = { daily: DailyFile; bytes: number; modifiedAt: number }
 type UnavailableDay = DayKey & { bytes: number | null; code: 'unsafe-path' | 'invalid-day' | 'filesystem-error' }
 const tempPattern = /^\.piyuo-[0-9a-f-]{36}\.tmp$/
 const maxPending = 16
 
+function railwayRetentionCutoff() {
+  if (!process.env.RAILWAY_REPLICA_ID || process.env.NODE_ENV === 'test' ||
+      process.env.NEXT_PHASE === 'phase-production-build') return null
+  return shiftDate(new Date().toISOString().slice(0, 10), -7)
+}
+
 export class StorageError extends Error {
-  constructor(readonly code: 'busy' | 'day-too-large' | 'unsafe-path' | 'invalid-day' | 'disk-full' | 'filesystem-error') {
+  constructor(readonly code: 'busy' | 'day-too-large' | 'unsafe-path' | 'invalid-day' | 'disk-full' | 'filesystem-error' | 'expired-day') {
     super(code)
   }
 }
@@ -81,7 +86,7 @@ export class ObservationStore {
   private queue: Promise<unknown> = Promise.resolve()
   private pending = 0
   private initialization?: Promise<void>
-  private railwayCleanupDay?: string
+  private railwayCleanupCutoff?: string
 
   constructor(root: string) {
     this.root = path.resolve(root)
@@ -157,7 +162,8 @@ export class ObservationStore {
       const location = await this.resolveDay(deviceId, date)
       if (!location?.existing) return null
       bytes = location.existing.size
-      return await this.readDay(location.file, deviceId, date)
+      const entry = await this.readDay(location.file, deviceId, date)
+      return entry && { ...entry, modifiedAt: location.existing.mtimeMs }
     } catch (error) {
       const code = error instanceof StorageError &&
         (error.code === 'unsafe-path' || error.code === 'invalid-day') ? error.code : 'filesystem-error'
@@ -231,15 +237,10 @@ export class ObservationStore {
     }
   }
 
-  private async cleanupRailway() {
-    if (!process.env.RAILWAY_REPLICA_ID || process.env.NODE_ENV === 'test' ||
-        process.env.NEXT_PHASE === 'phase-production-build') return
+  private async cleanupRailway(cutoff: string | null) {
     // The Railway demo prunes whole business days once per UTC calendar day.
-    const today = new Date().toISOString().slice(0, 10)
-    if (this.railwayCleanupDay && today <= this.railwayCleanupDay) return
-    const cutoff = shiftDate(today, -30)
-    if (!cutoff) return
-    this.railwayCleanupDay = today
+    if (!cutoff || (this.railwayCleanupCutoff && cutoff <= this.railwayCleanupCutoff)) return
+    this.railwayCleanupCutoff = cutoff
 
     let failures = 0
     try {
@@ -257,20 +258,20 @@ export class ObservationStore {
             failures++
           }
         }
-        if (changed) await syncDirectory(directory)
+        if (changed) {
+          await syncDirectory(directory)
+          try {
+            await rmdir(directory)
+            await syncDirectory(this.root)
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOTEMPTY') failures++
+          }
+        }
       }
     } catch {
       failures++
     }
     if (failures) console.warn('storage-railway-cleanup: filesystem-error', failures)
-  }
-
-  private async findDeviceAlias(deviceId: string) {
-    for await (const day of this.dayKeys(deviceId)) {
-      const entry = await this.inspectDay(day)
-      if (entry && 'daily' in entry) return entry.daily.publicAlias
-    }
-    return 'device-' + randomUUID().replaceAll('-', '')
   }
 
   initialize() {
@@ -283,7 +284,7 @@ export class ObservationStore {
           }
         }
       }
-      await this.cleanupRailway()
+      await this.cleanupRailway(railwayRetentionCutoff())
     })().catch(error => {
       this.initialization = undefined
       throw error
@@ -297,8 +298,11 @@ export class ObservationStore {
     this.pending++
     const commit = this.queue.then(async () => {
       await this.initialize()
-      await this.cleanupRailway()
-      return this.merge(upload, now)
+      const cutoff = railwayRetentionCutoff()
+      await this.cleanupRailway(cutoff)
+      const date = businessDate(upload.observations[0])
+      if (cutoff && date < cutoff) throw new StorageError('expired-day')
+      return this.merge(upload, date, now)
     })
     this.queue = commit.catch(() => {})
     try {
@@ -308,9 +312,8 @@ export class ObservationStore {
     }
   }
 
-  private async merge(upload: Upload, now: number) {
+  private async merge(upload: Upload, date: string, now: number) {
     const { deviceId, projectId, assignId, observations } = upload
-    const date = businessDate(observations[0])
     const receipt = new Date(now).toISOString()
     const location = await this.resolveDay(deviceId, date)
     const old = location?.existing ? (await this.readDay(location.file, deviceId, date))?.daily : undefined
@@ -320,13 +323,13 @@ export class ObservationStore {
       const key = identity(observation)
       if (!records.has(key)) records.set(key, { observation, projectId, assignId })
     }
+    if (records.size === before) return 0
     const data = JSON.stringify({
       fileVersion: 1,
       schema: 2,
       deviceId,
       businessDate: date,
       lastAcceptedAtUtc: old && old.lastAcceptedAtUtc > receipt ? old.lastAcceptedAtUtc : receipt,
-      publicAlias: old?.publicAlias ?? await this.findDeviceAlias(deviceId),
       records: [...records.values()].sort(sortRecords),
     } satisfies DailyFile)
     if (Buffer.byteLength(data) > 16 * 1024 * 1024) throw new StorageError('day-too-large')

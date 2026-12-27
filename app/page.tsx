@@ -18,7 +18,7 @@ export default function Overview() {
           <h2>Try It Yourself</h2>
           <p>Connect Piyuo Counter to our public demo server.</p>
         </div>
-        <p className="subtle demo-disclosure">Demo uploads and device IDs are public. Uploaded data may be removed automatically.</p>
+        <p className="subtle demo-disclosure">This is a shared public demo. Uploaded observations and device IDs may be publicly accessible and may be removed automatically. For isolated or long-term testing, run the sample server on your own computer.</p>
         <CopyUrl url={demoOrigin + '/api/upload'} />
         <ol className="steps">
           <li>Open Piyuo Counter and choose <strong>Your Own Server</strong>.</li>

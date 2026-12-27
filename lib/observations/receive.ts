@@ -89,6 +89,7 @@ export function createUploadHandler(store: ObservationStore) {
       return reply(200)
     } catch (error) {
       if (error instanceof StorageError && error.code === 'busy') return reply(429, 'Too many pending uploads')
+      if (error instanceof StorageError && error.code === 'expired-day') return reply(400, 'Observation date is outside this server’s retention window')
       const code = error instanceof StorageError ? error.code : 'filesystem-error'
       console.warn('upload-storage:', code)
       return reply(503, 'Storage unavailable')

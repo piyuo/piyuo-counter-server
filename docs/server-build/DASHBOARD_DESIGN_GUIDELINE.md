@@ -34,8 +34,11 @@ Introduce the sample briefly and link to the official demo. The **Try It Yoursel
 ```text
 Traffic Insights                                     [Sample data*]
 
-Device             Target             Area              Business date
-[Device 01    v]   [People       v]   [Entire Scene v]  [Dec 22, 2026]
+Device ID
+[041bfec6-8923-4b09-be5f-0fd11d3df7f5 v]
+
+Target             Area              Business date
+[People       v]   [Entire Scene v]  [Dec 22, 2026]
 Comparison [None v]             *Only when sample source is selected
 
 Observations from 07:00–19:00 · Based on 720 min
@@ -100,7 +103,7 @@ Tooltips show civil hour, selected metric, unit, observed time, and comparison v
 
 ```text
 < Traffic Insights
-Pass-by Traffic · Device 01 · People · Entire Scene
+Pass-by Traffic · 041bfec6-8923-4b09-be5f-0fd11d3df7f5 · People · Entire Scene
 Dec 22, 2026 · 10:00–11:00
 
 Recorded count: 143      Hourly rate: 156 /hr
@@ -145,7 +148,7 @@ Sample data must never silently replace an empty uploaded-data selection.
 
 Load immutable bundled fixtures through the same analytics functions as uploaded data. Display a persistent Sample data label and an explicit way to return to uploaded observations. Do not use fixture expected results as dashboard inputs or copy samples into DATA_DIR.
 
-Uploaded observations use opaque device aliases and neutral area labels. Keep original UUIDs, assignment and project IDs, supplied area names, and credentials out of HTML, client props, downloads, and logs. JSON inspection is available for bundled sample data. See the [filesystem guide](filesystem.md#public-sample-policy) for operating limits.
+Show complete uploaded device IDs and neutral area labels. Display a read-only ID for one device or a selector ordered by recent storage activity for multiple devices. Keep assignment and project IDs, supplied area names, and credentials out of HTML, client props, downloads, and logs. JSON inspection is available for bundled sample data. See the [filesystem guide](filesystem.md#public-sample-policy) for operating limits.
 
 ## 12. Implementation guidance
 

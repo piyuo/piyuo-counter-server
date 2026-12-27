@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixturePath = path.join(repoRoot, 'docs/server-build/fixtures/normal.upload.json')
 const nextBin = path.join(repoRoot, 'node_modules/next/dist/bin/next')
-const aliasPattern = /device-[a-f0-9]{32}/g
 
 const args = new Set(process.argv.slice(2))
 for (const arg of args) {
@@ -257,23 +256,24 @@ async function verifyRestart(server, restart, dataDir, fixture) {
   return restarted
 }
 
-async function verifyDemo(server, sentinels) {
+async function verifyDemo(server, upload, sentinels) {
+  const id = upload.deviceId
   const overviewHtml = await fetchHtml(server.origin, '/')
   const overviewRsc = await fetchRsc(server.origin, '/')
   assertNoSentinels(overviewHtml, sentinels, 'demo overview HTML')
   assertNoSentinels(overviewRsc, sentinels, 'demo overview RSC')
 
-  assert.doesNotMatch(overviewHtml, aliasPattern)
-  assert.doesNotMatch(overviewRsc, aliasPattern)
+  assert.ok(!overviewHtml.includes(id))
+  assert.ok(!overviewRsc.includes(id))
 
   const dashboardHref = extractHrefs(overviewHtml, '/dashboard').find(href => href === '/dashboard')
   assert.ok(dashboardHref, 'demo overview missing uploaded dashboard link')
   const dashboardHtml = await fetchHtml(server.origin, dashboardHref)
   const dashboardRsc = await fetchRsc(server.origin, dashboardHref)
 
-  const aliases = [...new Set(dashboardHtml.match(aliasPattern) ?? [])]
-  assert.equal(aliases.length, 1, `expected one opaque alias on the dashboard, found ${aliases.length}`)
-  const alias = aliases[0]
+  assert.match(toText(dashboardHtml), new RegExp(id))
+  assert.match(toText(dashboardHtml), /You can find your device ID in the Settings page of Piyuo Counter\./)
+  assert.doesNotMatch(dashboardHtml, /id="filter-device"/)
   assert.match(toText(dashboardHtml), /\b1 stored observations\b/)
   assert.ok(dashboardHtml.includes('Entire Scene') && dashboardHtml.includes('Area 7'), 'demo dashboard missing neutral area names')
   assertNoSentinels(dashboardHtml, sentinels, 'demo dashboard HTML')
@@ -281,18 +281,20 @@ async function verifyDemo(server, sentinels) {
 
   const detailHref = extractHrefs(dashboardHtml, '/dashboard/observations?').find(href => {
     const params = new URL(href, server.origin).searchParams
-    return params.get('device') === alias && params.get('hour') === '9'
+    return params.get('device') === id && params.get('hour') === '9'
   })
   assert.ok(detailHref, 'demo dashboard missing hour 9 detail link')
 
   const detailHtml = await fetchHtml(server.origin, detailHref)
   const detailRsc = await fetchRsc(server.origin, detailHref)
-  assert.ok(detailHtml.includes(alias), 'demo detail missing opaque alias')
+  assert.ok(toText(detailHtml).includes(id), 'demo detail missing the device ID')
   assert.ok(detailHtml.includes('Entire Scene'), 'demo detail missing neutral Entire Scene label')
   assertNoSentinels(detailHtml, sentinels, 'demo detail HTML')
   assertNoSentinels(detailRsc, sentinels, 'demo detail RSC')
   assertGlobalMetrics(dashboardHtml, detailHtml, 'demo')
   assertInspection(detailHtml, false, 'demo uploaded detail')
+  const backLinks = extractHrefs(detailHtml, '/dashboard?')
+  assert.ok(backLinks.some(href => new URL(href, server.origin).searchParams.get('device') === id))
 
   const area7Url = new URL(dashboardHref, server.origin)
   area7Url.searchParams.set('area', '7')
@@ -305,7 +307,7 @@ async function verifyDemo(server, sentinels) {
 
   const area7DetailHref = extractHrefs(area7DashboardHtml, '/dashboard/observations?').find(href => {
     const params = new URL(href, server.origin).searchParams
-    return params.get('device') === alias && params.get('area') === '7' && params.get('hour') === '9'
+    return params.get('device') === id && params.get('area') === '7' && params.get('hour') === '9'
   })
   assert.ok(area7DetailHref, 'demo area 7 dashboard missing hour 9 detail link')
   const area7DetailHtml = await fetchHtml(server.origin, area7DetailHref)
@@ -332,7 +334,20 @@ async function verifyDemo(server, sentinels) {
   assertNoSentinels(sampleDetailRsc, sentinels, 'demo sample detail RSC')
   assertInspection(sampleDetailHtml, true, 'demo sample detail')
 
+  assert.ok(!sampleDashboardHtml.includes(id))
+  assert.ok(!sampleDetailHtml.includes(id))
+  assert.ok(!server.logs().includes(id))
   assertNoSentinels(server.logs(), sentinels, 'demo server logs')
+
+  const secondId = '00000000-0000-4000-8000-000000000002'
+  await postUpload(server.origin, { ...upload, deviceId: secondId })
+  const multipleHtml = await fetchHtml(server.origin, '/dashboard')
+  const picker = multipleHtml.match(/<select[^>]*id="filter-device"[^>]*>([\s\S]*?)<\/select>/)?.[1]
+  assert.ok(picker, 'expected a device dropdown for multiple uploads')
+  assert.ok(picker.indexOf(secondId) < picker.indexOf(id), 'expected the latest device first')
+  assert.match(picker, new RegExp('value="' + secondId + '" selected=""'))
+  const explicitHtml = await fetchHtml(server.origin, '/dashboard?device=' + id)
+  assert.match(explicitHtml, new RegExp('value="' + id + '" selected=""'))
 }
 
 async function main() {
@@ -348,7 +363,6 @@ async function main() {
 
   const fixture = JSON.parse(await readFile(fixturePath, 'utf8'))
   const sentinels = {
-    uploadUuid: fixture.deviceId,
     projectId: 'smoke-sentinel-project-7f9a4b2c',
     assignId: 'smoke-sentinel-assign-3c2e8d1a',
     customAreaName: 'Smoke Sentinel Private Area 9b4d',
@@ -403,7 +417,7 @@ async function main() {
     const uploadText = toText(uploadPanel)
     assert.match(uploadText, /Try It Yourself/)
     assert.match(uploadText, /Connect Piyuo Counter to our public demo server\./)
-    assert.match(uploadText, /Demo uploads and device IDs are public\. Uploaded data may be removed automatically\. Upload server URL Copy URL/)
+    assert.match(uploadText, /This is a shared public demo\. Uploaded observations and device IDs may be publicly accessible and may be removed automatically\. For isolated or long-term testing, run the sample server on your own computer\. Upload server URL Copy URL/)
     assert.match(uploadText, /Open Piyuo Counter and choose Your Own Server\s*\. Paste the URL above\. After a five-minute window closes, wait for the scheduled upload or use Upload Now\s*\./)
     assert.match(toText(uploadPanel), /Open Dashboard/)
     assert.match(toText(uploadPanel), /Explore sample data/)
@@ -415,10 +429,13 @@ async function main() {
     assert.match(documentation, /<h1>API Docs<\/h1>/)
     assert.match(toText(documentation), /Piyuo Counter Sample Server demonstrates the upload contract/)
 
+    const emptyDashboard = await fetchHtml(server.origin, '/dashboard')
+    assert.match(toText(emptyDashboard), /Waiting for observations/)
+    assert.ok(extractHrefs(emptyDashboard, '/dashboard?source=sample').length)
     console.log('Checking uploads and retry after a production restart...')
     const restarted = await verifyRestart(server, start, dataDir, fixture)
     console.log('Checking public projections and bundled sample data...')
-    await verifyDemo(restarted, sentinels)
+    await verifyDemo(restarted, fixture, sentinels)
     console.log('Production smoke checks passed.')
   } finally {
     process.removeListener('SIGINT', onSignal)

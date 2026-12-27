@@ -29,18 +29,27 @@ export function DashboardFilters({ selection, devices, targets, areas, dates, co
     event.preventDefault()
     change('date', date)
   }
-  const select = (name: string, label: string, options: Option[]) => (
+  const select = (name: string, label: string, options: Option[], description?: string) => (
     <div className="field">
       <label htmlFor={'filter-' + name}>{label}</label>
-      <select id={'filter-' + name} value={selection[name]} onChange={event => change(name, event.target.value)}>
+      <select id={'filter-' + name} aria-describedby={description} value={selection[name]} onChange={event => change(name, event.target.value)}>
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
     </div>
   )
   return (
     <form className="panel filters" onSubmit={submit} aria-label="Dashboard filters">
+      <div className="device-field">
+        {devices.length > 1 ? select('device', selection.source ? 'Device' : 'Device ID', devices,
+          selection.source ? undefined : 'device-guidance') : (
+          <dl>
+            <dt>Device ID</dt>
+            <dd>{selection.device}</dd>
+          </dl>
+        )}
+        {!selection.source && <p className="subtle" id="device-guidance">You can find your device ID in the Settings page of Piyuo Counter.</p>}
+      </div>
       <div className="filter-grid">
-        {select('device', 'Device', devices)}
         {select('target', 'Target', targets)}
         {select('area', 'Area', areas)}
         <div>

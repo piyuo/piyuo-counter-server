@@ -6,7 +6,7 @@ Piyuo Counter Sample Server is an open-source educational project for developers
 
 The implementation is intentionally simple, designed for learning and customization, and not intended for production use.
 
-Uploads contain aggregate counts and measurements without images, location coordinates, or tracking IDs. Observations sent to the hosted demo may be publicly accessible. Use only data suitable for a public demo.
+Uploads contain aggregate counts and measurements without images, location coordinates, or tracking IDs. Observations and device IDs sent to the shared demo may be publicly accessible. The demo may remove observations automatically.
 
 ## Quick start
 
