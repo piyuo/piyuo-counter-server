@@ -20,7 +20,6 @@ type DailyFile = {
   deviceId: string
   businessDate: string          // YYYY-MM-DD from observations
   lastAcceptedAtUtc: string     // server receipt instant, ISO 8601 UTC
-  publicAlias: string           // random per device
   records: Array<{
     observation: Observation    // full schema-supported object, not a rollup
     projectId?: string          // envelope metadata from the first receipt of this slot
@@ -31,14 +30,14 @@ type DailyFile = {
 
 Use server UTC instants for operational receipts. Derive the observation period from the civil start/end slots. Devices and observations are projected from stored files. Unreadable days can make available device and observation data incomplete.
 
-Device and selector discovery reads across devices because aliases and observations live in daily files. A detail link for Entire Scene can resolve aliases for the selected date first when it contains the requested target and device.
+The dashboard groups readable observations by their device ID and sorts devices by the newest modification time among their daily files. Equal times sort by device ID. An explicit device ID in the URL takes priority. An Entire Scene detail link can read only the requested device and date when that file contains the requested target.
 
 ## Atomic merge
 
 1. Validate and bound the complete request before changing files. After confirming schema 2, validate the lowercase canonical UUID v4 for the device directory and a canonical Gregorian date within years 0001–9999. Canonical formatting generates `<device-id>/YYYY-MM-DD.json`. Do not use any arbitrary payload string or URL parameter as a path. Call a common checked path resolver for reads, writes and storage maintenance. Reject wrong-shape UUID/date segments and paths escaping the resolved root. Verify that the root and existing directory chain are trusted real directories and that a final existing node is a regular file, not a symlink. Treat `DATA_DIR` as private to the writer, with no untrusted local writers. User strings like `areaName` are display data only. Do not use raw JSON content as HTML.
 2. Enqueue the validated commit on a single process-wide promise chain or mutex. The critical section includes reading and validating the existing file, merging, and committing. Bound the number of pending commits. Return `429` when saturated. Keep the chain usable after rejection. One writer removes the need for distributed coordination. If multiple instances or filesystems lacking the required rename behavior are needed, the reference operating assumptions must be revisited.
 3. Read the existing final file or start a new empty document on `ENOENT` only. Validate format/version, device/date agreement and record shape. For invalid or corrupt existing files return a storage error, log an operational code, and preserve the file for recovery. Never replace unreadable data with an empty document.
-4. Merge by `target/granularity/minuteOfDay` in this device/date file. Seed the map with all committed records. Walk incoming observations in their original order and insert only keys absent from the map. Repeats preserve the original observation and assignment metadata. Sort persisted records by target (`people` then `vehicle`) and minute-of-day ascending. Update `lastAcceptedAtUtc` on successful nonempty uploads including all-duplicate requests. Cap it at the max of stored and new clock values if the process clock stepped backward. A valid empty request does not create a device or update metadata. Inherit an existing file's alias for the device or allocate a random opaque alias while holding the lock.
+4. Merge by `target/granularity/minuteOfDay` in this device/date file. Seed the map with all committed records. Walk incoming observations in their original order and insert only keys absent from the map. Repeats preserve the original observation and assignment metadata. Sort persisted records by target (`people` then `vehicle`) and minute-of-day ascending. Update `lastAcceptedAtUtc` when new observations are persisted. Cap it at the max of stored and new clock values if the process clock stepped backward. Empty and duplicate-only requests leave the files unchanged.
 5. Serialize to UTF-8, bound the final file to 16 MiB, and check the disk space available for the staged replacement. Write a unique temp file in the **same** trusted directory with exclusive creation, mode `0600`, and sync/close the file handle. Rename it over the final filename on the same filesystem. Sync the parent directory where supported for stronger crash durability. Require support on hosts claiming power-loss durability, including for newly created parent directory entries. Keep old or new complete contents visible to readers via rename. Never truncate the final file in place. Return success after the full required commit. File APIs and durability semantics are platform dependent. [Node.js filesystem APIs](https://nodejs.org/api/fs.html)
 6. Before rename, a failed write leaves the original final file untouched. Clean the orphan temp best-effort in a `finally`. After rename but before acknowledgment, commit may have succeeded, so let the app retry idempotently. Clean process-generated stale temp files at exclusive startup and ignore all temps in normal reads. Surface parsing or I/O failures separately from empty data. Diagnostics should contain sanitized operation/error codes and sizes, with neither raw uploaded payloads nor identifying metadata.
 
@@ -51,7 +50,7 @@ The server accepts uploads without credentials.
 | Safeguard | Behavior |
 |---|---|
 | Upload limits | Enforce the [request limits](upload-protocol.md#request-limits), a 15-second read deadline, eight concurrent readers, and 16 pending commits. The shared rate limiter allows a burst of 30 requests and refills one request every six seconds. |
-| Public views | Use opaque device aliases and neutral area labels. Keep original device IDs, project and assignment IDs, and supplied area names out of rendered pages, React props, and logs. The bundled sample data supports JSON inspection. |
+| Public views | Show complete device IDs and neutral area labels. Keep project and assignment IDs and supplied area names out of rendered pages and client props. Keep upload identifiers and supplied names out of logs. The bundled sample data supports JSON inspection. |
 
 Bundled samples are immutable and live outside the observation storage directory.
 

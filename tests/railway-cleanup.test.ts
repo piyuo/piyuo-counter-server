@@ -1,9 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { uploadSchema } from '@/docs/server-build/contract'
 import normal from '@/docs/server-build/fixtures/normal.upload.json'
+import { loadDashboard } from '@/lib/insights/dashboard'
+import { createUploadHandler } from '@/lib/observations/receive'
 import { ObservationStore } from '@/lib/storage/filesystem'
 
 const io = vi.hoisted(() => ({
@@ -88,19 +90,19 @@ it('keeps older business dates outside Railway and skips cleanup in tests and bu
 
 it('prunes by filename at startup without reading expired payloads or using modification times', async () => {
   const store = new ObservationStore(root)
-  await store.commit(uploadOn('2026-11-25'))
-  await store.commit(uploadOn('2026-11-26'))
+  await store.commit(uploadOn('2026-12-18'))
+  await store.commit(uploadOn('2026-12-19'))
   await store.commit(uploadOn('2026-12-26'))
-  const expired = dailyFile('2026-11-25')
-  const cutoff = dailyFile('2026-11-26')
+  const expired = dailyFile('2026-12-18')
+  const cutoff = dailyFile('2026-12-19')
   await writeFile(expired, 'corrupt JSON can still expire')
   await utimes(expired, new Date('2026-12-26'), new Date('2026-12-26'))
   await utimes(cutoff, new Date('2020-01-01'), new Date('2020-01-01'))
-  const shortDate = dailyFile('2026-11-24', '24.json')
+  const shortDate = dailyFile('2026-12-17', '24.json')
   const invalid = dailyFile('2026-02-30')
-  const unrelated = dailyFile('2026-11-25', 'metadata.json')
+  const unrelated = dailyFile('2026-12-18', 'metadata.json')
   const nested = path.join(root, sample.deviceId, 'archive', '2026-02-28.json')
-  const link = dailyFile('2026-11-23')
+  const link = dailyFile('2026-12-16')
   await mkdir(path.dirname(nested), { recursive: true })
   for (const file of [shortDate, invalid, unrelated, nested]) await writeFile(file, 'keep by filename rules')
   await symlink(unrelated, link)
@@ -114,20 +116,20 @@ it('prunes by filename at startup without reading expired payloads or using modi
   for (const file of [shortDate, invalid, unrelated, nested, link]) {
     expect(await readFile(file, 'utf8')).toBe('keep by filename rules')
   }
-  expect((await railway.list()).files.map(({ daily }) => daily.businessDate).sort()).toEqual(['2026-11-26', '2026-12-26'])
+  expect((await railway.list()).files.map(({ daily }) => daily.businessDate).sort()).toEqual(['2026-12-19', '2026-12-26'])
 })
 
 it('runs later cleanup within the upload queue and leaves committed data intact on deletion failure', async () => {
   const railway = startRailway()
-  await railway.commit(uploadOn('2026-11-26'))
-  const expired = dailyFile('2026-11-26')
+  await railway.commit(uploadOn('2026-12-19'))
+  const expired = dailyFile('2026-12-19')
   const entered = Promise.withResolvers<void>()
   const resume = Promise.withResolvers<void>()
   io.beforeRename = async () => {
     entered.resolve()
     await resume.promise
   }
-  const first = railway.commit(uploadOn('2026-11-26', 5))
+  const first = railway.commit(uploadOn('2026-12-19', 5))
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   try {
     await Promise.race([entered.promise, first.then(() => { throw new Error('upload did not reach rename') })])
@@ -153,4 +155,29 @@ it('runs later cleanup within the upload queue and leaves committed data intact 
     resume.resolve()
     await first
   }
+})
+
+it('removes fully expired devices, rejects historical uploads, and leaves bundled sample data intact', async () => {
+  const local = new ObservationStore(root)
+  const expired = uploadOn('2026-12-18')
+  await local.commit(expired)
+  const bundled = await loadDashboard({ source: 'sample' }, false, local)
+  const railway = startRailway()
+  expect(await loadDashboard({}, false, railway)).toMatchObject({ devices: [], selection: null, incomplete: false })
+  expect(await readdir(root)).toEqual([])
+  const post = createUploadHandler(railway)
+  const send = (payload: typeof sample) => post(new Request('http://localhost/api/upload', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }))
+  const response = await send(expired)
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({
+    v: 1, ok: false, error: 'Observation date is outside this server’s retention window', data: null,
+  })
+  expect(await readdir(root)).toEqual([])
+  expect((await send(uploadOn('2026-12-19'))).status).toBe(200)
+  expect((await railway.list()).files.map(({ daily }) => daily.businessDate)).toEqual(['2026-12-19'])
+  const sampleAfterCleanup = await loadDashboard({ source: 'sample', device: sample.deviceId }, false, railway)
+  expect(sampleAfterCleanup.devices).toEqual(bundled.devices)
+  expect(sampleAfterCleanup.selection?.primary).toEqual(bundled.selection?.primary)
 })

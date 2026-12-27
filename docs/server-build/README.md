@@ -53,7 +53,7 @@ Follow the [source map in the README](../../README.md#follow-an-observation-thro
 ## Version 1 implementation decisions
 
 - All uploads use the same shared rate limiter.
-- Public views show opaque aliases and neutral labels. JSON inspection is available for bundled sample data.
+- Public views show complete device IDs and neutral area labels. JSON inspection is available for bundled sample data.
 - The hourly chart and its accessible data table preserve missing buckets and measured zero. Charts, cards and detail subtotals use original observations directly. A zero-coverage row can display the stored event count in detail, but has no individual rate.
 - Calendar rollups are available for compatibility checks. Monthly and yearly average profiles, business-period presets, and recent-hour reconstruction remain deferred as specified by the dashboard guideline.
 - For launch, measure sizes using representative device uploads and confirm admission limits, site origin, read access, contact/deletion handling, and license. Verify a real-device upload from the intended network.

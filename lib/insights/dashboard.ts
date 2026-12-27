@@ -1,5 +1,5 @@
 import 'server-only'
-import { observationSchema, uploadSchema, type Observation, type Target } from '@/docs/server-build/contract'
+import { deviceDirectoryKeySchema, observationSchema, uploadSchema, type Observation, type Target } from '@/docs/server-build/contract'
 import completeDay from '@/docs/server-build/fixtures/complete-day.upload.json'
 import compatibility from '@/docs/server-build/fixtures/compatibility.json'
 import { eligibleMetrics } from '@/lib/analytics/metrics'
@@ -25,10 +25,10 @@ const samples: readonly Device[] = (() => {
   const partial = compatibility.analytics.filter(({ id }) => id === 'sparse-partial-hour' || id === 'vehicle')
   return [
     {
-      key: 'sample-01', label: 'Sample device 01',
+      key: 'sample-01', label: 'Partial day sample',
       rows: [...partial.flatMap(example => example.observations), ...compatibility.comparison.previousDate].map(row => observationSchema.parse(row)),
     },
-    { key: 'sample-02', label: 'Sample device 02', rows: uploadSchema.parse(completeDay).observations },
+    { key: 'sample-02', label: 'Complete day sample', rows: uploadSchema.parse(completeDay).observations },
   ]
 })()
 
@@ -46,20 +46,12 @@ async function readStorage<T>(read: () => Promise<T>) {
 }
 
 function projectDevices({ files, unavailable }: Awaited<ReturnType<ObservationStore['list']>>) {
-  const devices = new Map<string, Device>()
-  const aliases = new Map<string, Set<string>>()
-  const getDevice = (key: string) => {
-    const device = devices.get(key) ?? { key, label: key, rows: [] }
+  const devices = new Map<string, Device & { modifiedAt: number }>()
+  for (const { daily, modifiedAt } of files) {
+    const key = daily.deviceId
+    const device = devices.get(key) ?? { key, label: key, rows: [], modifiedAt }
+    device.modifiedAt = Math.max(device.modifiedAt, modifiedAt)
     devices.set(key, device)
-    return device
-  }
-  for (const { daily } of files) {
-    if (!daily.records.length) continue
-    const key = daily.publicAlias
-    const keys = aliases.get(daily.deviceId) ?? new Set<string>()
-    keys.add(key)
-    aliases.set(daily.deviceId, keys)
-    const device = getDevice(key)
     for (const { observation } of daily.records) {
       device.rows.push({
         ...observation,
@@ -68,10 +60,10 @@ function projectDevices({ files, unavailable }: Awaited<ReturnType<ObservationSt
     }
   }
   for (const { deviceId, date } of unavailable) {
-    const keys = aliases.get(deviceId) ?? []
-    for (const key of keys) (getDevice(key).unavailableDates ??= []).push(date)
+    const device = devices.get(deviceId)
+    if (device) (device.unavailableDates ??= []).push(date)
   }
-  return { devices: [...devices.values()].sort((a, b) => a.label.localeCompare(b.label)), incomplete: unavailable.length > 0 }
+  return [...devices.values()].sort((a, b) => b.modifiedAt - a.modifiedAt || a.key.localeCompare(b.key))
 }
 
 export async function loadDashboard(
@@ -87,18 +79,21 @@ export async function loadDashboard(
   const wantedTarget = query(search, 'target')
   const wantedArea = query(search, 'area')
   // Generated detail links for Entire Scene need no history when the exact day contains the requested target.
-  const validDevice = /^device-[a-f0-9]{32}$/.test(wantedDevice)
+  const validDevice = deviceDirectoryKeySchema.safeParse(wantedDevice).success
   if (detail && validDevice && parseCivil(wantedDate) && (!wantedArea || wantedArea === '0') &&
       (wantedTarget === 'people' || wantedTarget === 'vehicle')) {
-    const scope = { date: wantedDate }
-    const { devices } = projectDevices(await readStorage(() => repository.list(scope)))
-    if (devices.find(device => device.key === wantedDevice)?.rows.some(row => row.target === wantedTarget)) {
+    const scope = { deviceId: wantedDevice, date: wantedDate }
+    const devices = projectDevices(await readStorage(() => repository.list(scope)))
+    if (devices[0]?.rows.some(row => row.target === wantedTarget)) {
       return { sample, devices, selection: selectDashboard(devices, search, false), incomplete: false }
     }
   }
-  const { devices, incomplete } = projectDevices(await readStorage(() => repository.list()))
-  const unresolvedAlias = incomplete && validDevice && !devices.some(device => device.key === wantedDevice)
-  return { sample, devices, selection: unresolvedAlias ? null : selectDashboard(devices, search, false), incomplete }
+  const listing = await readStorage(() => repository.list())
+  const devices = projectDevices(listing)
+  const incomplete = listing.unavailable.length > 0
+  const unavailableDevice = listing.unavailable.some(day => day.deviceId === wantedDevice) &&
+    !devices.some(device => device.key === wantedDevice)
+  return { sample, devices, selection: unavailableDevice ? null : selectDashboard(devices, search, false), incomplete }
 }
 
 export const comparisons = { none: 'None', yesterday: 'Yesterday', week: 'Same day last week' } as const

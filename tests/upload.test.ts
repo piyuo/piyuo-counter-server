@@ -268,7 +268,7 @@ it('serializes concurrent conflicting requests and keeps the first metadata on r
   const { files: [{ daily }] } = await new ObservationStore(root).list()
   expect(daily.records[0].observation).toEqual(valid.observations[0])
   expect(daily.records[0].assignId).toBe('first')
-  expect(daily.lastAcceptedAtUtc).toBe('2026-12-26T00:00:00.000Z')
+  expect(daily.lastAcceptedAtUtc).toBe('2026-12-25T23:59:59.000Z')
   expect(daily.records[0]).not.toHaveProperty('firstReceivedAtUtc')
 })
 
@@ -322,7 +322,7 @@ it('exposes the complete old day while a replacement is staged and the complete 
 
     resume.resolve()
     expect((await replacement).status).toBe(200)
-    expect(await reader.list()).toEqual({ files: [{ daily, bytes: bytes.length }], unavailable: [] })
+    expect(await reader.list()).toEqual({ files: [{ daily, bytes: bytes.length, modifiedAt: expect.any(Number) }], unavailable: [] })
   } finally {
     resume.resolve()
     await replacement
@@ -349,12 +349,13 @@ it.each(['writeFile', 'sync'] as const)('preserves the committed day and allows 
 it('keeps the original on rename failure and refuses to overwrite corrupt files', async () => {
   await store.commit(valid)
   const original = await readFile(filename(), 'utf8')
+  const next = { ...valid, observations: [{ ...valid.observations[0], minute: 5 }] }
   io.failRename = true
-  expect((await post(request(valid))).status).toBe(503)
+  expect((await post(request(next))).status).toBe(503)
   expect(await readFile(filename(), 'utf8')).toBe(original)
   expect(await readdir(path.dirname(filename()))).toEqual(['2026-07-13.json'])
   io.failRename = false
-  expect((await post(request(valid))).status).toBe(200)
+  expect((await post(request(next))).status).toBe(200)
   await writeFile(filename(), '{corrupt')
   expect((await post(request(valid))).status).toBe(503)
   expect((await store.list()).unavailable).toEqual([{ deviceId: valid.deviceId, date: '2026-07-13', code: 'invalid-day', bytes: 8 }])
