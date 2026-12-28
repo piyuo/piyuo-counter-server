@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0](https://github.com/piyuo/piyuo-counter-server/compare/v0.1.1...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* **dashboard:** add business periods [#47](https://github.com/piyuo/piyuo-counter-server/issues/47) ([588e170](https://github.com/piyuo/piyuo-counter-server/commit/588e170d2c2809cf6dbe085d0a0a80f06638c985))
+* **demo:** simplify devices and retention [#43](https://github.com/piyuo/piyuo-counter-server/issues/43) ([24db34f](https://github.com/piyuo/piyuo-counter-server/commit/24db34f5ae8b9766972f66fa3913a52aa549bf9f))
+* **header:** clarify external links [#51](https://github.com/piyuo/piyuo-counter-server/issues/51) ([6437557](https://github.com/piyuo/piyuo-counter-server/commit/64375575b871959fc45ee4f2fda66f351b24e31d))
+* **overview:** clarify demo and uploads [#37](https://github.com/piyuo/piyuo-counter-server/issues/37) ([abd4c71](https://github.com/piyuo/piyuo-counter-server/commit/abd4c71a89d287f27fc231abbb62a3f5851e87e0))
+* **overview:** finish demo copy [#45](https://github.com/piyuo/piyuo-counter-server/issues/45) ([6051189](https://github.com/piyuo/piyuo-counter-server/commit/6051189125d9b8b22ff3d101e8981f000eabe5ed))
+* **overview:** simplify demo copy [#41](https://github.com/piyuo/piyuo-counter-server/issues/41) ([d96dacb](https://github.com/piyuo/piyuo-counter-server/commit/d96dacbfef5096da114293e90e6fff39705dc7a1))
+
+
+### Bug Fixes
+
+* **overview:** remove tagline [#55](https://github.com/piyuo/piyuo-counter-server/issues/55) ([b420168](https://github.com/piyuo/piyuo-counter-server/commit/b42016828eb78c0cb2703a942ae778edf332e1ff))
+* **overview:** simplify footer [#57](https://github.com/piyuo/piyuo-counter-server/issues/57) ([2f34b9a](https://github.com/piyuo/piyuo-counter-server/commit/2f34b9a6aa0c89db39992df994fc825830a62ae7))
+
 ## [0.1.1](https://github.com/piyuo/piyuo-counter-server/compare/v0.1.0...v0.1.1) (2026-12-26)
 
 
