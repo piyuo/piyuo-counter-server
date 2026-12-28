@@ -17,7 +17,7 @@ git diff --numstat origin/main..."$head"
 
 ## Authorized squash
 
-A direct “Squash commits and merge” from the maintainer authorizes both steps for the specified PR at any size. If it has one commit, proceed to the merge checks. If it has more than one, use a clean issue checkout at the authorized PR head. Record that full remote SHA as `expected_remote_sha` and use the PR's merge base with `origin/main` as the parent of the squashed commit. Keep the exact issue title as the new commit header. Verify the new commit's tree matches the authorized head's tree before pushing. Use this exact-lease procedure for merge squashes. The legacy squash and rollback scripts use implicit leases.
+A direct “Squash commits and merge” from the maintainer authorizes both steps for the specified PR at any size. If it has one commit, proceed to the merge checks. If it has more than one, use a clean issue checkout at the authorized PR head. Record that full remote SHA as `expected_remote_sha` and use the PR's merge base with `origin/main` as the parent of the squashed commit. Keep the exact issue title as the new commit header. Verify the new commit's tree matches the authorized head's tree before pushing. Use this exact-lease procedure for merge squashes.
 
 ```sh
 git push --force-with-lease="refs/heads/$issue_branch:$expected_remote_sha" origin "HEAD:refs/heads/$issue_branch"
