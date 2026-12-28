@@ -1,0 +1,164 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import Dashboard from '@/app/dashboard/page'
+import { BusinessPeriods } from '@/components/business-periods'
+import type { Observation } from '@/docs/server-build/contract'
+import completeDay from '@/docs/server-build/fixtures/complete-day.upload.json'
+import { businessPeriodsSchema, summarizeBusinessPeriods } from '@/lib/analytics/business-periods'
+import { selectDashboard } from '@/lib/insights/dashboard'
+import { businessPeriods } from '@/server.config'
+
+vi.mock('@/components/dashboard-filters', () => ({
+  DashboardFilters: () => <div>Dashboard filters</div>,
+  MetricControls: () => null,
+}))
+vi.mock('@/components/charts/hourly-chart', () => ({ HourlyChart: () => null }))
+
+const periods = businessPeriodsSchema.parse(businessPeriods)
+const lunch = periods.filter(period => period.name === 'Lunch')
+
+function observation(hour: number, minute: number, passBy: number, coveredSeconds = 300): Observation {
+  const sample = completeDay.observations[0]
+  return {
+    ...sample, target: 'people', granularity: 'minutes5', hour, minute, coveredSeconds,
+    areas: [{ ...sample.areas[0], passBy }],
+  }
+}
+
+function lunchTraffic(primary: Observation[], previous: Observation[] = [], area = 0) {
+  return summarizeBusinessPeriods(lunch, primary, previous, area)[0]
+}
+
+describe('business period configuration', () => {
+  it('validates the three default periods', () => {
+    expect(periods).toEqual([
+      { name: 'Breakfast', start: '07:00', end: '09:00' },
+      { name: 'Lunch', start: '11:30', end: '13:30' },
+      { name: 'Dinner', start: '17:00', end: '19:00' },
+    ])
+  })
+
+  it('accepts custom names, order, overlapping windows, and an empty list', () => {
+    const custom = [
+      { name: 'Afternoon', start: '12:35', end: '19:05' },
+      { name: 'Closing', start: '18:00', end: '24:00' },
+      { name: 'Morning', start: '08:15', end: '13:20' },
+    ]
+    expect(businessPeriodsSchema.parse(custom)).toEqual(custom)
+    expect(businessPeriodsSchema.parse([])).toEqual([])
+  })
+
+  it.each([
+    ['9:00', '10:00'], ['09:60', '10:00'], ['09:01', '10:00'], ['09:00', '10:03'],
+    ['10:00', '10:00'], ['10:00', '09:00'], ['23:00', '01:00'], ['23:55', '24:05'],
+  ])('rejects %s–%s', (start, end) => {
+    expect(businessPeriodsSchema.safeParse([{ name: 'Custom', start, end }]).success).toBe(false)
+  })
+})
+
+describe('business period analytics', () => {
+  it('uses complete coverage across exact half-hour boundaries', () => {
+    const rows = Array.from({ length: 26 }, (_, index) => {
+      const minute = 685 + index * 5
+      return observation(Math.floor(minute / 60), minute % 60, index === 0 || index === 25 ? 999 : index === 1 ? 4 : 2)
+    })
+    expect(lunchTraffic(rows)).toMatchObject({ rate: 25, coveredSeconds: 7200 })
+  })
+
+  it('sums counts and coverage before calculating the rate', () => {
+    const rows = [observation(11, 30, 5, 60), observation(13, 25, 8)]
+    expect(lunchTraffic(rows)).toMatchObject({ rate: 130, coveredSeconds: 360 })
+  })
+
+  it('ignores slots that lack the selected area', () => {
+    const first = observation(11, 30, 500)
+    const second = observation(11, 35, 500, 60)
+    second.areas.push({ ...second.areas[0], areaId: 3, passBy: 5 })
+    expect(lunchTraffic([first, second], [], 3)).toMatchObject({ rate: 300, coveredSeconds: 60 })
+    expect(lunchTraffic([first], [], 3)).toMatchObject({ rate: null, coveredSeconds: 0 })
+  })
+
+  it('distinguishes missing observations and zero coverage from measured zero', () => {
+    expect(lunchTraffic([])).toMatchObject({ rate: null, coveredSeconds: 0 })
+    expect(lunchTraffic([observation(11, 30, 8, 0)])).toMatchObject({ rate: null, coveredSeconds: 0 })
+    expect(lunchTraffic([observation(11, 30, 0)])).toMatchObject({ rate: 0, coveredSeconds: 300 })
+  })
+
+  it('selects a device, target, area and business date independent of server timezone', () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati')
+    try {
+      const chosen = observation(11, 30, 90)
+      chosen.areas.push({ ...chosen.areas[0], areaId: 4, passBy: 5 })
+      const devices = [
+        { key: 'other', label: 'Other', rows: [observation(11, 30, 55)] },
+        { key: 'chosen', label: 'Chosen', rows: [
+          chosen, { ...chosen, target: 'vehicle' as const }, { ...chosen, day: 16 },
+          observation(11, 35, 55),
+        ] },
+      ]
+      const selection = selectDashboard(devices, {
+        device: 'chosen', target: 'people', date: '2026-07-15', area: '4',
+      }, false)!
+      expect(lunchTraffic(selection.primary, selection.previous, selection.area)).toMatchObject({
+        rate: 60, coveredSeconds: 300, change: null,
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each([['yesterday', 14], ['week', 8]] as const)('uses the existing %s alignment and each date’s coverage', (comparison, priorDay) => {
+    const current = observation(11, 30, 10)
+    const prior = { ...observation(11, 30, 1, 60), day: priorDay }
+    const afterCutoff = { ...observation(11, 35, 100), day: priorDay }
+    const devices = [{ key: 'one', label: 'One', rows: [current, prior, afterCutoff] }]
+    const selection = selectDashboard(devices, { comparison }, false)!
+    expect(lunchTraffic(selection.primary, selection.previous)).toMatchObject({ rate: 120, change: 1 })
+    const withoutComparison = selectDashboard(devices, { comparison: 'none' }, false)!
+    expect(lunchTraffic(withoutComparison.primary, withoutComparison.previous).change).toBeNull()
+  })
+
+  it('omits percentages for missing and zero baselines', () => {
+    const current = [observation(11, 30, 5)]
+    expect(lunchTraffic(current, [observation(13, 30, 4)]).change).toBeNull()
+    expect(lunchTraffic(current, [observation(11, 30, 0)]).change).toBeNull()
+    expect(lunchTraffic([observation(11, 30, 0)], current).change).toBe(-1)
+  })
+})
+
+describe('Business Periods dashboard', () => {
+  const page = async (filters: Record<string, string>) => renderToStaticMarkup(await Dashboard({
+    searchParams: Promise.resolve({ source: 'sample', ...filters }),
+  }))
+
+  it('renders the restaurant sample between the daily KPIs and chart, with comparisons', async () => {
+    const html = await page({ device: 'sample-03', comparison: 'yesterday' })
+    expect(html.indexOf('Daily metrics')).toBeLessThan(html.indexOf('Business Periods'))
+    expect(html.indexOf('Business Periods')).toBeLessThan(html.indexOf('Hourly traffic'))
+    for (const content of [
+      'Breakfast', '07:00–09:00', 'Lunch', '11:30–13:30', 'Dinner', '17:00–19:00',
+      '132 /hr', '264 /hr', '228 /hr', 'Based on 120 min', '+10% vs yesterday',
+    ]) expect(html).toContain(content)
+  })
+
+  it('renders configured labels, separate zero and missing states, and hides an empty section', () => {
+    const custom = businessPeriodsSchema.parse([
+      { name: 'Opening', start: '11:30', end: '11:35' },
+      { name: 'Closing', start: '19:00', end: '19:05' },
+    ])
+    const summary = summarizeBusinessPeriods(custom, [observation(11, 30, 0)], [], 0)
+    const html = renderToStaticMarkup(<BusinessPeriods periods={summary} target="people" />)
+    expect(html).toMatch(/Opening.*11:30–11:35.*0 \/hr.*Based on 5 min/)
+    expect(html).toMatch(/Closing.*19:00–19:05.*—.*No observations/)
+    expect(renderToStaticMarkup(<BusinessPeriods periods={[]} target="people" />)).toBe('')
+  })
+
+  it('updates for device and date changes and omits an unselected comparison', async () => {
+    const restaurant = await page({ device: 'sample-03', date: '2026-07-14' })
+    expect(restaurant).toContain('120 /hr')
+    expect(restaurant).not.toContain('vs yesterday')
+    const partial = await page({ device: 'sample-01', target: 'vehicle', comparison: 'yesterday' })
+    expect(partial.match(/No observations<\/p>/g)).toHaveLength(3)
+    expect(partial).not.toContain('vs yesterday')
+  })
+})

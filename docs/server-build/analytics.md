@@ -70,7 +70,11 @@ In a detail view, enumerate the 12 five-minute slots in the selected hour, and a
 
 At the audited commit, `getDashboardMetricAggregateValue` in `dashboard_utils.dart` returned dwell minutes for the grand total. `MetricDetailScreen` fed those values to a seconds formatter and substituted 0 for unavailable results. `details/equation.dart` applied the event-rate equation to all metrics. The mobile follow-up uses a shared breakdown for detail totals and subtotals, keeps dwell in seconds, preserves unavailable values, and shows the calculation appropriate to each metric. The server should use the same seconds-based logic and explicit missing state.
 
-Mobile's business-period defaults are Breakfast 07:00–09:00, Lunch 11:30–13:30, Dinner 17:00–19:00. Local app settings can change or remove them. The payload does not contain period definitions. Optional web periods should be explicit reference-server settings or labeled presets, use half-open aligned boundaries within a day and have a nominal duration of `(endMinute - startMinute)*60`.
+## Business periods
+
+Customize `businessPeriods` in [server.config.ts](../../server.config.ts). The defaults are Breakfast (07:00–09:00), Lunch (11:30–13:30), and Dinner (17:00–19:00). A shop could use Morning, Afternoon, and Evening instead. Enter 24-hour times on five-minute boundaries within one business date. `24:00` is the end of that date. Periods can overlap, and an empty list hides the section.
+
+Every device uses the same server configuration, independent of app settings. The dashboard sums Pass-by Traffic from five-minute observations whose business-local start is inside the period, including the start and excluding the end. For each selected area, only slots that contain that area contribute counts and covered seconds. The dashboard divides the count by those seconds and scales it to an hour. Positive coverage can produce a measured zero, while zero coverage shows a dash. Historical comparisons use the same period and the dashboard's existing partial-day cutoff. Configuration changes recompute directly from original observations and require no migration.
 
 ## Mapping to the Product & Architecture Plan
 
