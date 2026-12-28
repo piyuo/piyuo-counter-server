@@ -1,4 +1,7 @@
 import Link from 'next/link'
+import { businessPeriods } from '@/server.config'
+import { BusinessPeriods } from '@/components/business-periods'
+import { businessPeriodsSchema, summarizeBusinessPeriods } from '@/lib/analytics/business-periods'
 import { DashboardFilters, MetricControls } from '@/components/dashboard-filters'
 import { HourlyChart } from '@/components/charts/hourly-chart'
 import { EmptyDashboard, UnavailableObservations } from '@/components/states'
@@ -10,6 +13,7 @@ import { clockLabel, parseCivil, slot } from '@/lib/observations/civil'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Traffic Insights' }
 
+const configuredPeriods = businessPeriodsSchema.parse(businessPeriods)
 const cards: Metric[] = ['passBy', 'stagnant', 'dwellTimeMean', 'occupancyMean', 'occupancyMax']
 const dayLabel = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' })
 
@@ -105,6 +109,13 @@ function DashboardContent({ selection, devices }: {
             )
           })}
         </div>
+      )}
+      {!primaryUnavailable && (
+        <BusinessPeriods
+          periods={summarizeBusinessPeriods(configuredPeriods, primary, previous, area)}
+          target={target}
+          comparisonLabel={hasComparison && !comparisonUnavailable ? comparisons[comparison].toLowerCase() : undefined}
+        />
       )}
       {!primaryUnavailable && (primary.length > 0 || previous.length > 0) && (
         <section className="panel section-panel chart-panel" id="hourly">

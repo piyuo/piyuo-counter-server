@@ -56,6 +56,10 @@ Observations from 07:00–19:00 · Based on 720 min
 | 2.31 people                  | 12 people                       |
 +------------------------------+---------------------------------+
 
+Business Periods
+Pass-by Traffic
+Breakfast 07:00–09:00    Lunch 11:30–13:30    Dinner 17:00–19:00
+
 Hourly traffic                          [Metric v] [Rate / Count]
 |                   ▇                                            |
 |       ▃ ▄ ▃     ▆ █ ▅       ▅ ▆                                |
@@ -83,6 +87,10 @@ Choose device, then detection target, then area and business date. Derive option
 | Longest Completed Stay | Maximum completed duration | Available in metric selector/details; optional extra card |
 
 Use the exact source-derived metric labels and semantics. Clicking a metric card selects its chart metric. Provide a clear selected state and a detail link. Entries/Exits are custom-area-only; additional supported metrics may be exposed through a selector without crowding the main dashboard.
+
+### Business Periods
+
+Show the server-configured Pass-by Traffic windows after the KPI cards. Each card names the period and shows its 24-hour time range, rate, observed duration, and percentage comparison when available. Use three columns on wide screens and stack the cards on small screens. See [Business periods](analytics.md#business-periods) for coverage and configuration.
 
 ## 7. Metric semantics and formatting
 
@@ -158,9 +166,9 @@ Suggested components: AppHeader, DashboardFilters, MetricCard, HourlyChart, Obse
 
 ## 13. Version 1 scope
 
-Required: overview connection instructions, device/target/area/date filters, recorded totals, hourly rates, weighted means, peaks, hourly charts, yesterday and same-day-last-week comparisons, observation details, authorized JSON inspection, sample mode, API documentation and responsive layouts.
+Required: overview connection instructions, device/target/area/date filters, recorded totals, hourly rates, weighted means, peaks, configurable business periods, hourly charts, yesterday and same-day-last-week comparisons, observation details, authorized JSON inspection, sample mode, API documentation and responsive layouts.
 
-Deferred: monthly/yearly average profiles, configurable business periods, recent-hour reconstruction and dwell histogram visualization. Preserve their source-derived technical contracts and fixtures for later use. No account system, live camera UI, database, object storage or cloud-specific integration.
+Deferred: monthly/yearly average profiles, recent-hour reconstruction and dwell histogram visualization. Preserve their source-derived technical contracts and fixtures for later use. No account system, live camera UI, database, object storage or cloud-specific integration.
 
 ## 14. Acceptance checklist
 

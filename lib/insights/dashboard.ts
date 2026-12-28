@@ -23,12 +23,26 @@ export const targetLabel = { people: 'People', vehicle: 'Vehicles' } satisfies R
 
 const samples: readonly Device[] = (() => {
   const partial = compatibility.analytics.filter(({ id }) => id === 'sparse-partial-hour' || id === 'vehicle')
+  const complete = uploadSchema.parse(completeDay).observations
+  // Synthetic restaurant traffic on two consecutive business dates. Each value is
+  // the typical count per five-minute slot in that hour, with a small rise mid-hour.
+  const hourlyTraffic = [0, 0, 0, 0, 0, 0, 2, 8, 12, 6, 4, 14, 26, 18, 6, 4, 8, 16, 20, 10, 4, 0, 0, 0]
+  const restaurant = [14, 15].flatMap(day => complete.map(row => {
+    const typical = hourlyTraffic[row.hour]
+    const passBy = typical === 0 ? 0 : typical + (row.minute >= 15 && row.minute < 45 ? 2 : 0) - (day === 14 ? 1 : 0)
+    return {
+      ...row,
+      day,
+      areas: row.areas.map(area => ({ ...area, passBy, appear: passBy, stagnant: Math.floor(passBy / 5) })),
+    }
+  }))
   return [
     {
       key: 'sample-01', label: 'Partial day sample',
       rows: [...partial.flatMap(example => example.observations), ...compatibility.comparison.previousDate].map(row => observationSchema.parse(row)),
     },
-    { key: 'sample-02', label: 'Complete day sample', rows: uploadSchema.parse(completeDay).observations },
+    { key: 'sample-02', label: 'Complete day sample', rows: complete },
+    { key: 'sample-03', label: 'Restaurant sample', rows: restaurant },
   ]
 })()
 

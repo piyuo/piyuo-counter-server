@@ -27,3 +27,5 @@ TZ=America/Los_Angeles flutter test ../../docs/server-build/fixtures/generate_fi
 ```
 
 The future TypeScript suite consumes the JSON files directly with Vitest. Do not bundle the Dart generator as an npm or runtime dependency. If fixtures become UI sample data, load copies of the immutable request bodies or the supported observations. Do not use expected metrics as dashboard inputs.
+
+The dashboard also includes a synthetic Restaurant sample. The [dashboard loader](../../../lib/insights/dashboard.ts) uses the complete-day fixture as a slot template and assigns different traffic patterns across two dates. The fixture and its expected values remain available for compatibility checks.
