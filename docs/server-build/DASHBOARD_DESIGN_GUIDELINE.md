@@ -21,9 +21,9 @@ The Technical Build Guide is authoritative for wire fields, formulas and test fi
 
 ## 3. Navigation and pages
 
-The header links to Download Piyuo Counter App, Overview, Dashboard, API Docs, and GitHub. The overview displays **Piyuo Counter Sample Server**.
+The header links to Piyuo Counter App, Overview, Dashboard, API Docs, and GitHub. The overview displays **Piyuo Counter Sample Server**.
 
-Overview explains how to connect to the official demo. Dashboard explores observations. API Docs documents the actual upload contract and examples. GitHub links to the repository. No Railway branding, SDK or hosting-specific UI.
+Overview explains how to connect to the official demo. Dashboard explores observations. API Docs documents the actual upload contract and examples. GitHub opens the repository in a new tab. The Piyuo Counter App link shows the app icon before its label and opens piyuo.com in a new tab. No Railway branding, SDK or hosting-specific UI.
 
 ## 4. Overview
 
