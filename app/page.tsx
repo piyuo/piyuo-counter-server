@@ -14,7 +14,7 @@ export default async function Overview() {
       <section className="hero">
         <h1>Piyuo Counter Sample Server</h1>
         <p>Learn how to build your own traffic analytics server with Piyuo Counter.</p>
-        {!isOfficialDemo && <a href={demoOrigin}>Open the official demo →</a>}
+        {!isOfficialDemo && <a href={demoOrigin} target="_blank" rel="noopener" aria-label="Open the official demo (opens in a new tab)">Open the official demo →</a>}
       </section>
 
       <section className="panel connection">
