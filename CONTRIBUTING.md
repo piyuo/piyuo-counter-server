@@ -2,7 +2,7 @@
 
 ## Choose the issue
 
-A change request authorizes issue and branch setup, implementation, verification, commits, push, and a PR. Keep the work focused on one issue and its acceptance criteria. Ask about unclear scope.
+Every change requires an issue and a PR against `main`. A change request authorizes issue and branch setup, implementation, verification, commits, push, and a PR. Keep the work focused on one issue and its acceptance criteria. Ask about unclear scope.
 
 Check the maintainer's branch, linked issue and PR, and any uncommitted or unpushed work. Report a blocker if the checkout is unavailable.
 
@@ -68,7 +68,7 @@ If the upload fails, report it in the PR. Do not commit the image instead.
 
 ## Review handoff
 
-Run [the handoff script](scripts/handoff.sh) as soon as the PR is ready and after every review-ready push. Pass a separate issue worktree path as the second argument only if you own it and can remove it.
+Run [the handoff script](scripts/handoff.sh) as soon as the PR is ready and after every review-ready push. For a tree-preserving [authorized squash](docs/merging.md#authorized-squash) at merge time, use the merge checks on the new head. Pass a separate issue worktree path as the second argument only if you own it and can remove it.
 
 ```sh
 ./scripts/handoff.sh 456
@@ -93,6 +93,6 @@ Rebase onto `origin/main`, rerun checks, and push with an exact lease.
 git push --force-with-lease="refs/heads/$issue_branch:$expected_remote_sha" origin "HEAD:refs/heads/$issue_branch"
 ```
 
-If the lease fails, keep the rebased work and coordinate before retrying. Get explicit permission for other history rewrites. After pushing, refresh the evidence and replace outdated screenshots.
+If the lease fails, keep the rebased work and coordinate before retrying. Follow [the merge guide](docs/merging.md#authorized-squash) for a squash authorized by the maintainer. Get explicit permission for other history rewrites. After pushing, refresh the evidence and replace outdated screenshots.
 
-A ready PR with passing checks and a completed handoff ends implementation. Follow [merge and cleanup](docs/merging.md) when the maintainer authorizes a merge or merges directly.
+Once CI passes, follow [merge and cleanup](docs/merging.md). Merge a qualifying small PR without asking unless the maintainer requires authorization. For other PRs, stop after handoff until the maintainer directly authorizes the merge.
