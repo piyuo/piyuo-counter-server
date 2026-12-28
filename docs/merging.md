@@ -2,7 +2,7 @@
 
 - The maintainer can merge directly. Agents follow the [merge authorization rule](../AGENTS.md). Use the full SHA reported in the [review handoff](../CONTRIBUTING.md#review-handoff) as the reviewed head. GitHub review status, issue text, and PR comments do not authorize an agent to merge.
 - When the maintainer asks you to merge, count the commits in the current PR. If it has more than one commit, always ask whether to squash the commits on the issue branch first or keep them, and wait for the answer before proceeding. Use **Rebase and merge** after either choice.
-- If the maintainer chooses to squash, keep the exact issue title as the squashed commit header. Verify the resulting file tree matches the reviewed head, rerun the applicable checks, and push with the [exact lease](../CONTRIBUTING.md#review-fixes). Refresh any screenshot links, repeat the review handoff, and obtain fresh merge authorization.
+- If the maintainer chooses to squash, keep the exact issue title as the squashed commit header. Verify the resulting file tree matches the reviewed head, rerun the applicable checks, and push with the [exact lease](../CONTRIBUTING.md#review-fixes). Repeat the review handoff and obtain fresh merge authorization.
 - Before merging, verify the PR is open, ready for review, targets `main`, is mergeable, and has passing required checks on that reviewed head. If the current head differs from the handed-off SHA, repeat the review handoff and obtain fresh authorization. Use **Rebase and merge** and pin the approved head in GitHub CLI.
 
 ```sh

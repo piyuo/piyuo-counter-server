@@ -8,17 +8,17 @@
 -->
 
 ## ✅ Verification
-- [ ] **Tests Passed** — Required for non-UI changes; attach or paste passing test case results (or verification output for docs/config-only changes).
-- [ ] **UI Verified (if applicable)** — Tested through the UI with screenshots committed under `docs/screenshots/<issue-number>/` and embedded below using the full commit SHA.
+- [ ] **Tests Passed** — Required for all code changes, including UI. Add or update tests when behavior changes, and paste the passing results. For docs-only changes, paste verification output instead.
+- [ ] **UI Verified (if applicable)** — Also required for visible UI changes: screenshots uploaded as GitHub attachments and embedded below.
 - [ ] **No Side Effects** — No new warnings, regressions, or documentation gaps observed.
 
 ### Proof / Evidence
 <!--
   Required: show proof that the work is actually done.
-  - Non-UI changes: passing test case output / summary.
-  - UI-testable changes: commit PNG screenshots (JPG only for mostly photo/camera footage; long edge <= 1600 px) under docs/screenshots/<issue-number>/<short-description>.<ext>, then embed each with a one-line description:
-    ![description](https://github.com/<owner>/<repo>/blob/<commit-sha>/docs/screenshots/<issue-number>/<file>.png?raw=true)
-    Use `git rev-parse HEAD` after the final push (update if rebased/force-pushed before merge).
+  - All code changes: passing test output or summary. If no test was added for a code change, say why.
+  - Existing tests changed, skipped, or deleted: list each with the reason, or write "None".
+  - Docs-only changes: verification output.
+  - Visible UI changes: also follow CONTRIBUTING.md#ui-screenshots, with a one-line description per image. Include before and after when changing an existing screen.
   Use sample data or demo mode only. Never include credentials, secrets, raw uploads, or private device IDs.
 -->
 
