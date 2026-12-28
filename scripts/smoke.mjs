@@ -436,7 +436,7 @@ async function main() {
     assert.match(overview, /value="https:\/\/piyuo-counter-server-production\.up\.railway\.app\/api\/upload"/)
     assert.match(overview, /<h1>Piyuo Counter Sample Server<\/h1>/)
     assert.match(toText(overview), /Learn how to build your own traffic analytics server with Piyuo Counter\./)
-    assert.match(toText(overview), /Open source · Simple by design · Not for production use/)
+    assert.doesNotMatch(toText(overview), /Open source · Simple by design · Not for production use/)
     const sections = [...overview.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)]
     assert.equal(sections.length, 2, 'expected a title and one upload section')
     const [, uploadPanel] = sections[1]
