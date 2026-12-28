@@ -30,7 +30,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main className="shell content" id="main">{children}</main>
-        <footer className="site-footer"><div className="shell footer-row"><span>piyuo.com</span><span>Filesystem-backed observation storage</span></div></footer>
+        <footer className="site-footer">
+          <div className="shell">
+            <a href="https://piyuo.com">piyuo.com</a>
+          </div>
+        </footer>
       </body>
     </html>
   )

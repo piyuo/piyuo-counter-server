@@ -408,6 +408,11 @@ async function main() {
     const server = start()
     await server.waitReady()
     const overview = await fetchHtml(server.origin, '/')
+    const footer = overview.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1]
+    assert.ok(footer, 'expected the site footer')
+    assert.deepEqual(extractHrefs(footer, ''), ['https://piyuo.com'])
+    assert.match(footer, /<a href="https:\/\/piyuo\.com">piyuo\.com<\/a>/)
+    assert.equal(toText(footer), 'piyuo.com')
     const header = overview.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1]
     assert.ok(header, 'expected the site header')
     const appLink = header.match(/<a href="https:\/\/piyuo\.com"([^>]*)>([\s\S]*?)<\/a>/)
