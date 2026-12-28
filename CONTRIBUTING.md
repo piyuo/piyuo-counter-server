@@ -2,7 +2,7 @@
 
 ## Choose the issue
 
-A change request authorizes issue and branch setup, implementation, verification, commits, push, and a PR. Keep the work focused on one issue and its acceptance criteria.
+A change request authorizes issue and branch setup, implementation, verification, commits, push, and a PR. Keep the work focused on one issue and its acceptance criteria. Ask about unclear scope.
 
 Check the maintainer's branch, linked issue and PR, and any uncommitted or unpushed work. Report a blocker if the checkout is unavailable.
 
@@ -17,9 +17,9 @@ For unrelated work off `main`, stop and ask the maintainer to choose one option.
 
 ### Issue details
 
-- Search for an existing issue before creating one. Use the [AI Assist guide](.github/ISSUE_TEMPLATE/ai_assist_issue.yml) and [matching template](.github/ISSUE_TEMPLATE/) for EARS requirements, relevant blueprint links, and observable acceptance criteria. Fill in the applicable fields with `gh issue create`. Verify the type and `needs-triage` labels after the [label workflow](.github/workflows/label-check.yml).
-- Ask about unclear scope and record minor assumptions in the PR.
-- Use a lowercase `type(scope): description` title with `fix`, `feat`, `docs`, or `chore` and no trailing punctuation. Append ` #<issue-number>` after creation. Keep the full title at most 50 characters, fix existing titles before branch setup as needed, and use the full issue title verbatim for the first commit and PR.
+- Search for an existing issue before creating one. Follow the [issue guide](docs/issue-guide.md) for new issues and apply its title rules to both new and existing issues before branch setup.
+- After creating an issue with `gh issue create`, verify the type and `needs-triage` labels after the [label workflow](.github/workflows/label-check.yml).
+- Use the full issue title verbatim for the first commit and PR.
 
 ## Start work
 
@@ -41,18 +41,18 @@ Before editing, check the branch and inspect staged, unstaged, and untracked fil
 
 - Add focused tests for new behavior. Use the [development verification commands](docs/server-build/README.md#development) for targeted tests while editing. Run [the full check](scripts/check.sh) once before pushing application changes. For docs-only changes, verify links, paths, commands, and technical accuracy.
 - Fix the cause of check failures. Never weaken tests, lint, type, commitlint, or CI rules. Ask before changing a suspect check or changing CI workflows, secrets handling, or stored data formats outside the issue's scope.
-- Add tests freely. Change, skip, or delete an existing test only when the issue changes that behavior or the test is wrong. List each such test in the PR with the old expectation, the new one, and the reason.
+- Add tests freely. Change, skip, or delete an existing test only when the issue changes that behavior or the test is wrong.
 - Update affected guides, remove stale comments and debug code from your changes, run `git diff --check`, and self-review the diff against the acceptance criteria.
 
 ### Publish the PR
 
 1. Stage only issue files. For later commits, use `type(scope): description #123` with the same issue number and a header of at most 100 characters. Push with `git push -u origin HEAD`.
 2. Update the branch's open PR or open one against `main`. Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) and include `Closes #<issue-number>`.
-3. Show evidence for each acceptance criterion. Report the checks you ran, why you omitted any, and any gaps, reviewer concerns, or deployment steps. Explain new dependencies.
+3. Explain any omitted checks or tests in the PR.
 
 ### UI screenshots
 
-For visible UI changes, show the result with sample data or demo mode, using before and after when changing an existing screen. Exclude credentials, secrets, raw user data, and private identifiers. Attachments may be public and are hard to remove.
+For visible UI changes, show the result with sample data or demo mode, using before and after when changing an existing screen. Describe each screenshot in one line. Exclude credentials, secrets, raw user data, and private identifiers. Attachments may be public and are hard to remove.
 
 Never commit PR screenshots. Save them outside the repository, crop tightly, and limit the long edge to 1600 px. Use PNG, or JPG for photos.
 
@@ -76,6 +76,7 @@ Run [the handoff script](scripts/handoff.sh) as soon as the PR is ready and afte
 
 The script waits for CI with `gh pr checks --watch --fail-fast`, then puts the maintainer checkout (the first Git worktree) on the exact PR head.
 
+- When CI passes, link the results in Proof.
 - If CI fails, fix it and update the PR evidence. Leave the PR in draft if you cannot fix a check.
 - If the maintainer checkout is inaccessible, include the applicable fetch, protected switch, and fast-forward commands with the actual branch name.
 - End the report with the PR number and link, full PR head SHA, and maintainer checkout path and status from the script. Include `BLOCKED: <reason>` for an incomplete handoff.

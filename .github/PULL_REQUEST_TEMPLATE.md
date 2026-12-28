@@ -1,28 +1,26 @@
-## 📝 Additional Context (if needed)
-<!--
-	Add context ONLY if something important is NOT covered there, such as:
-     - What changed (at a high level)
-     - How you verified it works
-     - Technical debt or architectural trade-offs
-     - Anything reviewers should pay extra attention to
--->
+<!-- Keep it short. A reviewer should understand this without opening the issue. -->
+## Issue
+Closes #
+<!-- 1-2 sentences: who has what problem. -->
 
-## ✅ Verification
-- [ ] **Tests Passed** — Required for all code changes, including UI. Add or update tests when behavior changes, and paste the passing results. For docs-only changes, paste verification output instead.
-- [ ] **UI Verified (if applicable)** — Also required for visible UI changes: screenshots uploaded as GitHub attachments and embedded below.
-- [ ] **No Side Effects** — No new warnings, regressions, or documentation gaps observed.
+## Solution
+<!-- Max 3 bullets: cause (for bugs), what changed, and why this way. -->
 
-### Proof / Evidence
-<!--
-  Required: show proof that the work is actually done.
-  - All code changes: passing test output or summary. If no test was added for a code change, say why.
-  - Existing tests changed, skipped, or deleted: list each with the reason, or write "None".
-  - Docs-only changes: verification output.
-  - Visible UI changes: also follow CONTRIBUTING.md#ui-screenshots, with a one-line description per image. Include before and after when changing an existing screen.
-  Use sample data or demo mode only. Never include credentials, secrets, raw uploads, or private device IDs.
--->
+## Proof
+| Acceptance criterion | Evidence |
+|---|---|
+|  |  |
 
-## 🚀 Deployment & Ops
-- [ ] **Action Required** — DB migrations, env vars, or dependency updates.
+<!-- Use one row per acceptance criterion from the issue.
+     Cite a short result that directly verifies each criterion, such as a test result, CI link, or screenshot.
+     Bug fix: show the test failing before and passing after.
+     Docs only: verification output.
+     Visible UI change: follow CONTRIBUTING.md#ui-screenshots.
+     List changed, skipped or deleted tests with old expectation, new one and reason.
+     No credentials, secrets, raw uploads or private device IDs. -->
 
-Instructions (if checked):
+## Check before merging
+- **Not verified:** <!-- or "None" -->
+- **Risks:** <!-- Only assumptions or risks that could affect the merge decision, or "None". -->
+- **Follow-up issues:** <!-- Suggest any remaining work in one line, or "None". -->
+- **Deploy steps / new dependencies:** <!-- explain, or "None" -->
