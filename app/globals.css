@@ -38,6 +38,8 @@ pre code { padding: 0; background: none; }
 .site-header { background: var(--paper); border-bottom: 1px solid var(--line); }
 .header-row, .footer-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .header-row { min-height: 66px; }
+.app-link { display: inline-flex; align-items: center; gap: .4rem; }
+.app-link img { flex: none; height: auto; }
 .wordmark { color: var(--ink); font-weight: 750; letter-spacing: -.02em; white-space: nowrap; }
 .navigation { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .navigation a { color: var(--muted); padding: .5rem .75rem; border-radius: 5px; font-weight: 560; white-space: nowrap; }
