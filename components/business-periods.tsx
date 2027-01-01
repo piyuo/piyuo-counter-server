@@ -1,8 +1,10 @@
 import type { summarizeBusinessPeriods } from '@/lib/analytics/business-periods'
-import { formatChange, formatMetric, metrics, observedTime } from '@/lib/metric-display'
+import { formatChange, isEvent, missingSamples, observedTime, type Metric } from '@/lib/metric-display'
+import { MetricFigure } from './metric-card'
 
-export function BusinessPeriods({ periods, target, comparisonLabel }: {
+export function BusinessPeriods({ periods, metric, target, comparisonLabel }: {
   periods: ReturnType<typeof summarizeBusinessPeriods>
+  metric: Metric
   target: string
   comparisonLabel?: string
 }) {
@@ -10,17 +12,16 @@ export function BusinessPeriods({ periods, target, comparisonLabel }: {
   return (
     <section className="business-periods" aria-labelledby="business-periods-heading">
       <div className="section-heading">
-        <h2 id="business-periods-heading">Business Periods</h2>
-        <p>{metrics.passBy.label}</p>
+        <h3 id="business-periods-heading">Business Periods</h3>
       </div>
       <div className="business-period-grid">
-        {periods.map(({ name, start, end, rate, coveredSeconds, change }, index) => (
+        {periods.map(({ name, start, end, value, coveredSeconds, change }, index) => (
           <article className="panel business-period-card" key={index}>
-            <h3>{name}</h3>
+            <h4>{name}</h4>
             <p className="subtle">{start}–{end}</p>
-            <strong className="business-period-rate">{formatMetric(rate, 'passBy', target, 'rate')}</strong>
-            {typeof rate === 'number' && <p className="subtle">Based on {observedTime(coveredSeconds)}</p>}
-            {rate === null && <p className="subtle">No observations</p>}
+            <MetricFigure value={value} metric={metric} target={target} mode="rate" />
+            {coveredSeconds > 0 && <p className="subtle">Based on {observedTime(coveredSeconds)}</p>}
+            {value === null && <p className="subtle">{coveredSeconds && !isEvent(metric) ? missingSamples(metric) : 'No observations'}</p>}
             {comparisonLabel && typeof change === 'number' && (
               <p className="metric-baseline">{formatChange(change)} vs {comparisonLabel}</p>
             )}

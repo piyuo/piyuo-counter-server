@@ -189,8 +189,8 @@ function assertNoSentinels(payload, sentinels, context) {
 
 function assertGlobalMetrics(dashboardHtml, detailHtml, modeLabel) {
   const dashboardText = toText(dashboardHtml)
-  assert.match(dashboardText, /\b4\s+Recorded total\b/, `${modeLabel} dashboard missing Global recorded count of 4`)
-  assert.match(dashboardText, /\b48\s*\/hr\s+Hourly rate\b/, `${modeLabel} dashboard missing Global rate of 48/hr`)
+  assert.match(dashboardText, /\bRecorded total\s+4\b/, `${modeLabel} dashboard missing Global recorded count of 4`)
+  assert.match(dashboardText, /\bPass-by Traffic\s+48\s*\/hr\b/, `${modeLabel} dashboard missing Global rate of 48/hr`)
   assert.match(dashboardText, /\b5 min observed\b/, `${modeLabel} dashboard missing 5 min (300 s) coverage`)
 
   const detailText = toText(detailHtml)
@@ -415,12 +415,10 @@ async function main() {
     assert.equal(toText(footer), 'piyuo.com')
     const header = overview.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1]
     assert.ok(header, 'expected the site header')
-    const appLink = header.match(/<a href="https:\/\/piyuo\.com"([^>]*)>([\s\S]*?)<\/a>/)
-    assert.ok(appLink, 'expected the Piyuo Counter App link')
-    assert.match(appLink[1], /target="_blank"/)
-    assert.match(appLink[1], /rel="noopener"/)
-    assert.match(appLink[1], /aria-label="Piyuo Counter App \(opens in a new tab\)"/)
-    assert.match(appLink[2], /^<img\b[^>]*src="\/icons\/piyuo-counter\.webp"[^>]*>Piyuo Counter App<span aria-hidden="true">↗<\/span>$/)
+    const brand = header.match(/<a\b[^>]*href="\/"[^>]*>([\s\S]*?)<\/a>/)
+    assert.ok(brand, 'expected the Demo Server identity to link to the overview')
+    assert.match(brand[1], /<img\b[^>]*src="\/icons\/piyuo-counter\.webp"[^>]*>/)
+    assert.equal(toText(brand[1]), 'Piyuo Counter · Demo Server')
     const github = header.match(/<a href="https:\/\/github\.com\/piyuo\/piyuo-counter-server"([^>]*)>([\s\S]*?)<\/a>/)
     assert.ok(github, 'expected the GitHub link')
     assert.match(github[1], /target="_blank"/)

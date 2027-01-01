@@ -1,8 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatMetric, metrics, number, observedTime, type Metric, type MetricValue } from '@/lib/metric-display'
+import { Bar, BarChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatMetric, metrics, observedTime, type Metric, type MetricValue } from '@/lib/metric-display'
+
+const axisNumber = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 })
 
 export type HourPoint = {
   hour: string
@@ -22,6 +24,7 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
     primary: typeof point.primary === 'number' ? point.primary : null,
     comparison: typeof point.comparison === 'number' ? point.comparison : null,
   }))
+  const hasMissing = chartData.some(point => point.primary === null)
   const zeroMarker = (value: number | null | undefined) => value === 0 ? 3 : 0
   const units = metrics[metric].kind === 'event'
     ? mode === 'rate' ? 'Events / hour' : 'Recorded events'
@@ -33,23 +36,25 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
         <div className="chart-legend">
           <span><i className="primary-key" /> Selected date</span>
           {comparisonLabel && <span><i className="comparison-key" /> {comparisonLabel}</span>}
+          {hasMissing && <span><i className="missing-key" /> Selected date unavailable</span>}
         </div>
       </div>
       <div className="chart-wrap" aria-label={metrics[metric].label + ' by civil hour'}>
         <ResponsiveContainer minWidth={0} width="100%" height="100%" initialDimension={{ width: 900, height: 296 }}>
-          <BarChart data={chartData} margin={{ top: 12, right: 4, bottom: 4, left: 0 }} barGap={3}>
-            <defs>
-              <pattern id="comparison-fill" width="5" height="5" patternUnits="userSpaceOnUse">
-                <rect width="5" height="5" fill="#e1e6ee" />
-                <path d="M-1 1l2 -2M0 5l5 -5M4 6l2 -2" stroke="#68768a" strokeWidth="1" />
-              </pattern>
-            </defs>
-            <CartesianGrid vertical={false} stroke="#e4e9f0" />
-            <XAxis dataKey="hour" tickLine={false} axisLine={{ stroke: '#cdd6e2' }} tick={{ fontSize: 11, fill: '#4a596d' }} minTickGap={18} />
-            <YAxis width={50} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#4a596d' }} tickFormatter={value => number(value, 2)} domain={[0, max => max || 1]} />
+          <BarChart data={chartData} margin={{ top: 12, right: 8, bottom: 8, left: 0 }} barGap={3}>
+            <CartesianGrid vertical={false} stroke="var(--line)" />
+            <XAxis dataKey="hour" tickLine={false} axisLine={{ stroke: 'var(--line)' }}
+              tick={{ fontSize: 12, fill: 'var(--muted)' }} minTickGap={16} />
+            <YAxis width={45} tickLine={false} axisLine={false} tickCount={5} niceTicks="snap125"
+              tick={{ fontSize: 12, fill: 'var(--muted)' }} tickFormatter={value => axisNumber.format(value)}
+              domain={[0, 'auto']} />
+            {chartData.map(point => point.primary === null && (
+              <ReferenceDot key={point.hour} x={point.hour} y={0} r={3}
+                fill="var(--unavailable-slot)" stroke="var(--muted)" strokeWidth={1} />
+            ))}
             <Tooltip
               filterNull={false}
-              cursor={{ fill: '#edf2f8' }}
+              cursor={{ fill: 'var(--tint)' }}
               content={({ active, label }) => {
                 const point = points.find(item => item.hour === label)
                 if (!active || !point) return null
@@ -66,11 +71,11 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
                 )
               }}
             />
-            <Bar dataKey="primary" name="Selected date" fill="#41699c" radius={[3, 3, 0, 0]} maxBarSize={26}
+            <Bar dataKey="primary" name="Selected date" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={28}
               minPointSize={zeroMarker} isAnimationActive={false} className="primary-bar"
               onClick={(_, index) => { const href = points[index]?.detail; if (href) router.push(href) }} />
-            {comparisonLabel && <Bar dataKey="comparison" name={comparisonLabel} fill="url(#comparison-fill)" stroke="#68768a"
-              strokeWidth={1} radius={[2, 2, 0, 0]} maxBarSize={26} minPointSize={zeroMarker} isAnimationActive={false} />}
+            {comparisonLabel && <Bar dataKey="comparison" name={comparisonLabel} fill="var(--comparison)"
+              radius={[4, 4, 0, 0]} maxBarSize={28} minPointSize={zeroMarker} isAnimationActive={false} />}
           </BarChart>
         </ResponsiveContainer>
       </div>
