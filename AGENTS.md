@@ -9,6 +9,8 @@
 - Work alone by default. Follow the [independent review rules](docs/agent-review.md) before involving another agent. Get explicit maintainer authorization before deploying.
 - Check for a reusable command in `scripts/` before adding one. Keep shared skills in `skills/<skill-name>/SKILL.md` and point tool-specific discovery paths there.
 
+- For user-facing UI creation, changes, or visual review, use [the Piyuo UI design skill](skills/piyuo-ui-design/SKILL.md); skip it for backend-only work.
+
 ## Sample server design
 
 - Teach developers how to build a Piyuo Counter server. Prefer explicit data flow, readable functions, minimal dependencies, and tests that show how observations move from upload through the dashboard.

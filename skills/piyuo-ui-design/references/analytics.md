@@ -1,0 +1,9 @@
+# Analytical UI
+
+Show the five primary insights where space permits: Pass-by Traffic, Lingering, Average Stay, Average Occupancy, Peak Occupancy. Use platform localization (web abbreviates Avg. Stay and Avg. Occupancy). Additional metrics belong in progressive disclosure. The selected overview metric is the single authority for the insight heading, comparison, Business Periods, activity chart and detail links. Event rate/count display is a separate presentation choice, not another metric selection.
+
+Never turn missing observations into zero or fabricate data. Preserve the difference between recorded totals and coverage-normalized hourly rates, weighted averages and maxima; do not alter calculations to improve appearance. Show observed duration and coverage, and disclose partial days. Compare like metrics and matching business-local civil windows, using the same exclusive cutoff where applicable; do not calculate percentage change for missing or zero baselines or imply an increase is inherently good. Preserve localized dates and business-local time.
+
+On web, 24 civil-hour chart slots retain missing gaps; a recorded zero gets a short colored baseline bar. Primary and comparison series have labels as well as color, and the hourly table supplies an accessible alternative. Provide relevant units and coverage in tooltips. App heartbeat shows recent observations, including unavailable slots, and live/coverage information; do not transplant that live claim to historical server data. Follow current analytics contracts and tests when visual guidance and calculations differ.
+
+Platform difference: the approved App comparison dropdown offers yesterday, same day last week, last month average and last year average; the web offers None, Yesterday and Same day last week. Do not imply that either platform implements the other's comparison options or change their semantics to make the menus match.
