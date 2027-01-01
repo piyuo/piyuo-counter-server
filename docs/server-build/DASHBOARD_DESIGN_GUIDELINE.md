@@ -1,6 +1,6 @@
 # Piyuo Counter Sample Server Dashboard Design Guide
 
-**Status:** Version 1 implementation guideline  
+**Status:** Implementation guideline
 **Audience:** Coding agent implementing `piyuo-counter-server`  
 **Companion documents:** Product & Architecture Plan and source-derived Technical Build Guide
 
@@ -13,17 +13,17 @@ The Technical Build Guide is authoritative for wire fields, formulas and test fi
 ## 2. Visual language
 
 - Use Next.js App Router, React, Tailwind CSS and Recharts, consistent with the product plan.
-- Use a restrained, light, neutral interface, subtle borders, modest corner radii and one muted blue accent for primary charts and actions. Use a distinct neutral or muted secondary color for comparisons.
+- Follow the App’s semantic palette in [the shared styles](../../app/globals.css). Use system light and dark appearance, solid card surfaces, blue for primary values in charts and actions, and gray for comparison bars.
 - Use a system sans-serif font, tabular numerals for metrics, and clear hierarchy: page title, section heading, metric value, supporting caption.
-- Use a centered content container (approximately 1200px maximum), generous whitespace and consistent spacing. On desktop use four filter columns and two to four metric columns; stack or wrap on narrow screens.
+- Use a centered content container (approximately 1200px maximum), a compact filter toolbar and consistent spacing. On narrow screens the Pass-by Traffic hero spans the full width above the four secondary cards.
 - Avoid decorative illustrations, excessive badges, gradients, animations and dense administration controls. Do not rely on color alone for status or chart series.
 - Use accessible labels, visible keyboard focus, sufficient contrast and keyboard-accessible chart alternatives or data tables.
 
 ## 3. Navigation and pages
 
-The header links to Piyuo Counter App, Overview, Dashboard, API Docs, and GitHub. The overview displays **Piyuo Counter Sample Server**.
+The header shows **Piyuo Counter · Demo Server** and links to Overview, Dashboard, API Docs and GitHub. The overview displays **Piyuo Counter Sample Server**.
 
-Overview explains how to connect to the official demo. Dashboard explores observations. API Docs documents the actual upload contract and examples. GitHub opens the repository in a new tab. The Piyuo Counter App link shows the app icon before its label and opens piyuo.com in a new tab. No Railway branding, SDK or hosting-specific UI.
+Overview explains how to connect to the official demo. Dashboard explores observations. API Docs documents the actual upload contract and examples. GitHub opens the repository in a new tab. The footer links to the Piyuo Counter App website. No Railway branding, SDK or hosting-specific UI.
 
 ## 4. Overview
 
@@ -32,65 +32,53 @@ Introduce the sample briefly and link to the official demo on local and other ho
 ## 6. Traffic Insights — populated dashboard
 
 ```text
-Traffic Insights                                     [Sample data*]
+Traffic Insights                                     [Explore sample data]
+Understand your recorded traffic.
 
-Device ID
-[041bfec6-8923-4b09-be5f-0fd11d3df7f5 v]
+Device       Target       Area          Business date    Dates with observations
+[Device ▾]   People       Entire Scene  [Date] [Go]      [Date ▾]
 
-Target             Area              Business date
-[People       v]   [Entire Scene v]  [Dec 22, 2026]
-Comparison [None v]             *Only when sample source is selected
+December 22, 2026 · 07:00–19:00 · 720 min observed
 
-Observations from 07:00–19:00 · Based on 720 min
-+----------------------------------------------------------------+
-| Pass-by Traffic                                                |
-| 2,400                         200 /hr                          |
-| Recorded total                Hourly rate                      |
-+----------------------------------------------------------------+
-+------------------------------+---------------------------------+
-| Lingering                    | Avg. Completed Stay             |
-| 87                           | 12s                             |
-| Recorded total               | Completed visits                |
-+------------------------------+---------------------------------+
-| Average Occupancy            | Maximum Occupancy               |
-| 2.31 people                  | 12 people                       |
-+------------------------------+---------------------------------+
+Pass-by Traffic   Lingering   Avg. Stay    Avg. Occupancy    Peak Occupancy
+200 /hr           87          12s          2.31              12
+Recorded total 2,400
+
+Pass-by Traffic
+Compare with [Yesterday ▾]
+[Selected date and historical values]
 
 Business Periods
-Pass-by Traffic
-Breakfast 07:00–09:00    Lunch 11:30–13:30    Dinner 17:00–19:00
+[Breakfast 07:00–09:00] [Lunch 11:30–13:30] [Dinner 17:00–19:00]
 
-Hourly traffic                          [Metric v] [Rate / Count]
-|                   ▇                                            |
-|       ▃ ▄ ▃     ▆ █ ▅       ▅ ▆                                |
-+----------------------------------------------------------------+
-00:00                    12:00                             23:00
-
-Observation summary
-Recorded observations: 144     Observed time: 12h
-[Inspect observations]
+Hourly Activity                                      Display [Hourly rate ▾]
+[Hourly chart]
+View hourly data table
 ```
 
 ### Filters
 
-Choose device, then detection target, then area and business date. Derive options from available observations. Global area ID 0 is Entire Scene; never sum overlapping custom areas to reconstruct it. Default to the newest available business date for the selected device/target. Do not use the server clock to infer Today: the payload has no timezone. Support selecting a date with no data. Keep filters in URL query parameters where practical. Reset incompatible selections when a parent filter changes. Comparison options for V1: None, Yesterday, Same day last week, relative to the selected business date.
+Choose device, then detection target, then area and business date. Derive options from observations and show a static value for a single device, target or area. The categorical selection menus use buttons and an accessible listbox in a browser popover. Keep the native business date input so visitors can enter a date without observations. Dates with observations provide shortcuts to recorded days.
 
-### KPI cards
+Global area ID 0 is Entire Scene. Summing overlapping custom areas would double-count activity. Default to the newest available business date for the selected device and target. Derive business dates from the payload’s civil fields. Store the filter selections in the URL and reset incompatible selections when a parent filter changes.
+
+### Daily overview and selected insight
 
 | Card | Primary value | Supporting information |
 |---|---|---|
-| Pass-by Traffic | Recorded total | Separate hourly rate and observed time |
-| Lingering | Recorded total | Hourly rate when selected for chart/details |
-| Avg. Completed Stay | Visit-weighted duration | Completed visit sample count |
-| Average Occupancy | Frame-weighted mean | People or vehicles |
-| Maximum Occupancy | Maximum sampled occupancy | People or vehicles |
-| Longest Completed Stay | Maximum completed duration | Available in metric selector/details; optional extra card |
+| Pass-by Traffic | Hourly rate | Recorded total |
+| Lingering | Recorded total | Hourly rate in the selected insight by default |
+| Avg. Stay | Visit-weighted duration | Completed visit sample count |
+| Avg. Occupancy | Frame-weighted mean | Target from the filter toolbar |
+| Peak Occupancy | Maximum sampled occupancy | Target from the filter toolbar |
 
-Use the exact source-derived metric labels and semantics. Clicking a metric card selects its chart metric. Provide a clear selected state and a detail link. Entries/Exits are custom-area-only; additional supported metrics may be exposed through a selector without crowding the main dashboard.
+The selected metric in the URL drives the insight heading, historical comparison, Business Periods, Hourly Activity and observation detail links. Each card links to its metric and the selected card uses an accent outline and checkmark. Additional metrics are available with the metric definitions. Entries and exits are available for custom areas only.
+
+Compare with **None**, **Yesterday**, or **Same day last week**, relative to the selected business date. The daily comparison appears only when a historical period is selected. Event comparisons use rates in the daily comparison and business periods. Hourly Activity can display either rate or count.
 
 ### Business Periods
 
-Show the server-configured Pass-by Traffic windows after the KPI cards. Each card names the period and shows its 24-hour time range, rate, observed duration, and percentage comparison when available. Use three columns on wide screens and stack the cards on small screens. See [Business periods](analytics.md#business-periods) for coverage and configuration.
+Use the selected metric across the server-configured windows. Each card names the period and shows its 24-hour time range, metric value, observed duration and percentage comparison when available. See [Business periods](analytics.md#business-periods) for coverage and configuration.
 
 ## 7. Metric semantics and formatting
 
@@ -103,7 +91,7 @@ Show the server-configured Pass-by Traffic windows after the KPI cards. Each car
 
 ## 8. Hourly chart and comparison
 
-Use 24 civil-hour positions, with null for missing buckets and a visible zero baseline marker for observed zero. Do not interpolate gaps or suppress the newest hour using the host clock. For event metrics offer a clearly labeled hourly-rate or recorded-count view; use appropriate units for dwell and occupancy. Default to hourly rate for consistency with the mobile insight semantics. The wireframe count/rate control is only applicable to event metrics.
+Use 24 civil-hour positions, with null for missing buckets. Draw a hollow baseline marker for unavailable selected-date values and a short colored bar for observed zero. Do not interpolate gaps or suppress the newest hour using the host clock. For event metrics offer a clearly labeled hourly-rate or recorded-count view; use appropriate units for dwell and occupancy. Default to hourly rate for consistency with the mobile insight semantics. The wireframe count/rate control is only applicable to event metrics.
 
 Tooltips show civil hour, selected metric, unit, observed time, and comparison value if present. Clicking a populated hour opens its observation detail. Use a legend for primary/comparison series. Compare matching civil windows and like-for-like metrics; for partial days use the same exclusive cutoff and disclose both coverages. Percentage change = (primary − comparison) / comparison only for positive comparison baselines and available values. Do not present an increase as inherently good. Missing or zero baseline has no percentage change.
 

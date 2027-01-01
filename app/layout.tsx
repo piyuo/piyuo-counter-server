@@ -1,6 +1,7 @@
 import { Navigation } from '@/components/navigation'
 import type { Metadata } from 'next'
 import Image from 'next/image'
+import Link from 'next/link'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -15,17 +16,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <a href="#main" className="skip-link">Skip to content</a>
         <header className="site-header">
           <div className="shell header-row">
-            <a
-              href="https://piyuo.com"
-              className="app-link"
-              target="_blank"
-              rel="noopener"
-              aria-label="Piyuo Counter App (opens in a new tab)"
-            >
+            <Link href="/" className="app-link wordmark">
               <Image src="/icons/piyuo-counter.webp" alt="" width={24} height={26} unoptimized />
-              Piyuo Counter App
-              <span aria-hidden="true">↗</span>
-            </a>
+              <span>Piyuo Counter <span className="product-suffix">· Demo Server</span></span>
+            </Link>
             <Navigation />
           </div>
         </header>

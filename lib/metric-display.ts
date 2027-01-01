@@ -5,9 +5,9 @@ export const metrics = {
   exit: { label: 'Exits', kind: 'event' },
   appear: { label: 'Appeared', kind: 'event' },
   disappear: { label: 'Disappeared', kind: 'event' },
-  occupancyMean: { label: 'Average Occupancy', kind: 'occupancy' },
-  occupancyMax: { label: 'Maximum Occupancy', kind: 'occupancy' },
-  dwellTimeMean: { label: 'Avg. Completed Stay', kind: 'dwell' },
+  occupancyMean: { label: 'Avg. Occupancy', kind: 'occupancy' },
+  occupancyMax: { label: 'Peak Occupancy', kind: 'occupancy' },
+  dwellTimeMean: { label: 'Avg. Stay', kind: 'dwell' },
   dwellTimeMax: { label: 'Longest Completed Stay', kind: 'dwell' },
 } as const
 
