@@ -1,0 +1,23 @@
+# Components and platform guidance
+
+Use existing components and their current source as the executable specification. Screen layouts may adapt to product purpose; preserve the shared visual language.
+
+- Header/navigation: product identity and predictable destinations; quieter secondary labels, clear current page and focus. Do not add destinations without need.
+- Metric cards: label and icon support the dominant tabular value; units share its baseline and long numbers remain legible. Selected card has accent outline and check plus accessible selected state, not color alone. Do not add another independent metric selector.
+- Filter toolbar: group related device, target, area and business-date controls. Show a static value when there is no meaningful choice. On web use the existing native date input and explicit Go; recorded-date selection is a shortcut, not a restriction on dates.
+- Dropdowns: reuse `components/selection-menu.tsx` on web. Trigger has label, current value, chevron and expanded state. Popup uses paper surface, line, 12px radius, 4px inset, modest shadow; options 14px, ≥40px high, 8px radius, accent/600 and check for selection, tinted hover/focus. Place within viewport, flip above if needed and scroll long lists. Preserve listbox semantics, arrows/Home/End, Enter/Space, Escape, Tab, outside dismissal and focus return. Focus and selection must be distinguishable. Flutter uses its existing platform dropdown and 44 logical pixel minimum; do not imply identical popup rendering across platforms.
+- Business period cards and comparisons: period name and time, selected metric value, observed duration and available comparison; secondary historical value and explanation. Keep comparison selection contextual and calculation details in disclosure.
+- Analytical headings and chart cards: prominent selected insight heading, compact metadata and legend, clear units, accessible table or equivalent; preserve chart gaps. Disclosure rows have a clear affordance and accessible expanded state. Contextual help gives detail only when needed.
+- Empty, error and loading: identify the actual state and a useful next action; retain context. Distinguish no uploads, no matching records, missing samples, measured zero and unreadable data; offer retry on failure. Never silently replace uploads with sample data. Keep loading quiet and accessible.
+
+Flutter: maintain live video and insights together through existing `PipScaffold`, including dragging, scrolling, adaptive floating panel and desktop sidebar. Do not redesign PiP. The dashboard includes recent-hour heartbeat charts and the five-action Insights, Target, Source, Uploads, Settings toolbar; preserve navigation, live state and coverage disclosures. Reuse `DashboardStyle`, dashboard cards, toolbar and localized strings.
+
+Web: reuse `navigation.tsx`, `dashboard-filters.tsx`, `selection-menu.tsx`, `metric-card.tsx`, `business-periods.tsx`, `charts/hourly-chart.tsx` and `states.tsx`. At ≤900px the hero spans the row above four cards; at ≤600px use two columns and compact filters, and at ≤365px give constrained filters their own row. System appearance follows `prefers-color-scheme`. Do not suggest a historical upload dashboard is live or add a framework for visual effects.
+
+## Approved visual evidence
+
+Final, sample-based web references from PR 75: [desktop](https://github.com/user-attachments/assets/51ac3dc5-3b92-4944-954a-6dc7a582021e), [keyboard-open menu](https://github.com/user-attachments/assets/f5198d40-efc3-4289-af1b-e761424fd0f2), [dark secondary selection and comparison](https://github.com/user-attachments/assets/1932e8a0-6b98-415e-9d1b-c889f3430cc1), [mobile](https://github.com/user-attachments/assets/5e45019e-f1b7-46e6-ad58-a28c28947556), [missing and zero](https://github.com/user-attachments/assets/33f544ee-2b9c-4756-b9d5-ce86f8dde0ae). These are links to retained PR attachments, not newly captured assets. App screenshots at the approved revision could not be verified; do not label other images approved. Capture privacy-safe App references when available and disclose this evidence gap until then.
+
+## Sharing and versioning
+
+This repository's `skills/piyuo-ui-design` is the shared guidance source. Other repositories should reference a specific reviewed server commit or release of this skill, record that revision in their agent instructions, and propose shared changes here through an issue and PR. Keep platform-specific source authoritative for implementation details; reconcile significant divergence explicitly in both repositories before updating the pinned revision. Do not silently maintain competing copies. Cross-repository adoption requires a change in that repository; this skill does not claim it is already installed there.
