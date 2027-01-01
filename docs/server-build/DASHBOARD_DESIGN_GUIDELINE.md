@@ -35,7 +35,7 @@ Introduce the sample briefly and link to the official demo on local and other ho
 Traffic Insights                                     [Explore sample data]
 Understand your recorded traffic.
 
-Device       Target       Area          Business date    Dates with observations
+Device       Target       Area          Business date    Recorded dates
 [Device ▾]   People       Entire Scene  [Date] [Go]      [Date ▾]
 
 December 22, 2026 · 07:00–19:00 · 720 min observed
@@ -58,7 +58,7 @@ View hourly data table
 
 ### Filters
 
-Choose device, then detection target, then area and business date. Derive options from observations and show a static value for a single device, target or area. The categorical selection menus use buttons and an accessible listbox in a browser popover. Keep the native business date input so visitors can enter a date without observations. Dates with observations provide shortcuts to recorded days.
+Choose device, then detection target, then area and business date. Derive options from observations and show a static value for a single device, target or area. The categorical selection menus use buttons and an accessible listbox in a browser popover. Keep the native business date input so visitors can enter a date without observations. Recorded dates provide shortcuts to recorded days.
 
 Global area ID 0 is Entire Scene. Summing overlapping custom areas would double-count activity. Default to the newest available business date for the selected device and target. Derive business dates from the payload’s civil fields. Store the filter selections in the URL and reset incompatible selections when a parent filter changes.
 
@@ -91,7 +91,7 @@ Use the selected metric across the server-configured windows. Each card names th
 
 ## 8. Hourly chart and comparison
 
-Use 24 civil-hour positions, with null for missing buckets. Draw a hollow baseline marker for unavailable selected-date values and a short colored bar for observed zero. Do not interpolate gaps or suppress the newest hour using the host clock. For event metrics offer a clearly labeled hourly-rate or recorded-count view; use appropriate units for dwell and occupancy. Default to hourly rate for consistency with the mobile insight semantics. The wireframe count/rate control is only applicable to event metrics.
+Use 24 civil-hour positions, with null for missing buckets. Leave unavailable hour positions empty and draw a short colored bar for observed zero. Do not interpolate gaps or suppress the newest hour using the host clock. For event metrics offer a clearly labeled hourly-rate or recorded-count view; use appropriate units for dwell and occupancy. Default to hourly rate for consistency with the mobile insight semantics. The wireframe count/rate control is only applicable to event metrics.
 
 Tooltips show civil hour, selected metric, unit, observed time, and comparison value if present. Clicking a populated hour opens its observation detail. Use a legend for primary/comparison series. Compare matching civil windows and like-for-like metrics; for partial days use the same exclusive cutoff and disclose both coverages. Percentage change = (primary − comparison) / comparison only for positive comparison baselines and available values. Do not present an increase as inherently good. Missing or zero baseline has no percentage change.
 

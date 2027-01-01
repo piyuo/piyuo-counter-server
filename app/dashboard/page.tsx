@@ -17,6 +17,7 @@ export const metadata = { title: 'Traffic Insights' }
 const configuredPeriods = businessPeriodsSchema.parse(businessPeriods)
 const cards: Metric[] = ['passBy', 'stagnant', 'dwellTimeMean', 'occupancyMean', 'occupancyMax']
 const dayLabel = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' })
+const recordedDateLabel = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' })
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
   const { sample, devices, selection, incomplete } = await loadDashboard(await searchParams)
@@ -67,7 +68,7 @@ function DashboardContent({ selection, devices }: {
         devices={devices.map(device => [device.key, device.label])}
         targets={selection.targets.map(value => [value, targetLabel[value]])}
         areas={selection.areaOptions.map(([id, name]) => [String(id), name])}
-        dates={selection.dates}
+        dates={selection.dates.map(value => [value, recordedDateLabel.format(parseCivil(value)!)])}
       />
       <section className="period" aria-label="Observation window">
         <div><strong>{labelDate(date)}</strong>
@@ -97,22 +98,27 @@ function DashboardContent({ selection, devices }: {
         {hasComparison && (
           <div className="panel daily-comparison">
             <dl>
-              <div><dt>Selected date · {labelDate(date)}</dt>
+              <div><dt>Selected date <time dateTime={date}>{labelDate(date)}</time></dt>
                 <dd><MetricFigure value={primaryUnavailable ? 'unavailable' : selectedValue} metric={metric} target={target} mode="rate" /></dd>
               </div>
-              <div><dt>{comparisons[comparison]}{comparisonDate && ' · ' + labelDate(comparisonDate)}</dt>
-                <dd><MetricFigure value={comparisonUnavailable ? 'unavailable' : historicalValue} metric={metric} target={target} mode="rate" /></dd>
+              <div><dt>{comparisons[comparison]} {comparisonDate && <time dateTime={comparisonDate}>{labelDate(comparisonDate)}</time>}</dt>
+                <dd><MetricFigure value={comparisonUnavailable || historicalValue === 'unavailable' ? null : historicalValue} metric={metric} target={target} mode="rate" /></dd>
               </div>
             </dl>
             <p className="subtle">
-              {comparisonUnavailable ? 'Comparison observations unavailable.' :
+              {comparisonUnavailable || historicalValue === 'unavailable' ? 'Comparison value unavailable.' :
                 primaryUnavailable ? 'Selected date unavailable.' : prior.coveredSeconds
-                  ? observedTime(prior.coveredSeconds) + ' observed on the comparison date.' : 'No observed time for the comparison.'}
-              {!primaryUnavailable && !comparisonUnavailable && cutoff < 1440 && ' Both dates use slots before ' + clockLabel(cutoff) + '.'}
+                  ? observedTime(prior.coveredSeconds) + ' observed on the comparison date.' : 'No observations for comparison.'}
               {dailyChange === 'unavailable' ? ' Change unavailable.' : dailyChange !== null && (
                 <span className="comparison-change"> {formatChange(dailyChange)} vs {comparisons[comparison].toLowerCase()}</span>
               )}
             </p>
+            <details className="comparison-method">
+              <summary>Comparison method</summary>
+              <p>Both dates use business-local observation slots before {clockLabel(cutoff)}.
+                {isEvent(metric) && ' Each date’s rate uses its own observed time.'}
+                {' '}Percentage change requires available values and a positive historical baseline.</p>
+            </details>
           </div>
         )}
         {!primaryUnavailable && (
@@ -131,7 +137,9 @@ function DashboardContent({ selection, devices }: {
             </div>
             <HourlyChart points={points} metric={metric} mode={chartMode} target={target} comparisonLabel={hasComparison ? comparisons[comparison] : undefined} />
             <details className="disclosure hourly-disclosure">
-              <summary>View hourly data table</summary>
+              <summary>View hourly data table
+                <svg className="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+              </summary>
               <div className="table-scroll">
                 <table>
                   <caption className="sr-only">{metrics[metric].label} by business-local hour</caption>

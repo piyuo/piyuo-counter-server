@@ -120,16 +120,19 @@ input, .selection-trigger { min-width: 0; width: 100%; min-height: 42px; color: 
 .sample-link:hover, .source-control a:hover { text-decoration: underline; }
 .back-link, .protocol a, td a, th a { text-decoration: underline; }
 
-.filters { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(105px, .8fr) minmax(125px, 1fr) minmax(175px, 1fr) minmax(145px, 1fr); gap: var(--card-gap); }
+.filters { display: grid; padding: var(--compact-padding); grid-template-columns: minmax(160px, 1.4fr) minmax(105px, .8fr) minmax(125px, 1fr) minmax(175px, 1fr) minmax(135px, 1fr); gap: var(--card-gap); }
 .filters > * { min-width: 0; }
 .device-field { position: relative; }
 .device-field:has(.device-help) .control-label { padding-right: 28px; }
-.static-field dd { display: flex; align-items: center; min-height: 42px; margin-top: var(--label-gap); padding-inline: 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.device-field .static-field dd, .device-field .selection-trigger { color: var(--canvas-muted); }
+.static-field dd { display: flex; align-items: center; min-height: 42px; margin-top: var(--label-gap); padding-inline: 11px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.filters .control-label { color: var(--muted); }
+.device-field .static-field dd, .device-field .selection-trigger { color: var(--muted); }
+.device-field:has(.device-help) .selection-trigger > span { max-width: 27ch; }
+.device-field .static-field dd { display: block; width: fit-content; max-width: min(100%, 29ch); padding-block: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .device-help { position: absolute; right: 0; top: -2px; z-index: 2; }
 .device-help summary { list-style: none; margin-left: auto; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; text-align: center; color: var(--accent); background: var(--paper); font-size: 13px; cursor: pointer; }
 .device-help summary::-webkit-details-marker { display: none; }
-.device-help > div { position: absolute; left: 0; margin-top: var(--label-gap); width: min(315px, 78vw); padding: 12px; box-shadow: var(--shadow); font-size: 13px; }
+.device-help > div { position: absolute; left: 0; margin-top: var(--label-gap); width: min(330px, 78vw); padding: 12px; box-shadow: var(--shadow); font-size: 13px; }
 .device-help label { margin-top: 8px; color: var(--muted); }
 .device-help input { margin-top: 4px; }
 .date-field { display: flex; gap: 6px; margin-top: var(--label-gap); }
@@ -168,16 +171,18 @@ input, .selection-trigger { min-width: 0; width: 100%; min-height: 42px; color: 
 .metric-card:hover { border-color: var(--accent); }
 .metric-card[aria-current=true] { outline: var(--selected-outline) solid var(--accent); outline-offset: -1px; }
 .metric-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.metric-hero { padding: var(--card-padding); border-radius: var(--hero-radius); }
-.metric-card-label { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--muted); font-size: 14px; font-weight: 500; padding-right: 9px; }
+.metric-hero { border-radius: var(--hero-radius); }
+.metric-card-label { display: flex; align-items: flex-start; gap: 8px; min-height: 22px; color: var(--muted); font-size: 14px; font-weight: 500; padding-right: 9px; }
 .metric-icon { flex: none; width: 20px; height: 20px; color: var(--accent); }
 .metric-selected { position: absolute; top: 7px; right: 8px; width: 17px; height: 17px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.metric-figure { display: flex; flex-wrap: wrap; column-gap: 0; align-items: baseline; margin-top: var(--label-gap); min-width: 0; max-width: 100%; }
+.metric-figure { display: flex; flex-wrap: wrap; column-gap: 4px; align-items: baseline; margin-top: var(--label-gap); min-width: 0; max-width: 100%; }
 .metric-figure strong { line-height: 1.1; letter-spacing: -.035em; font-size: 32px; overflow-wrap: anywhere; }
 .metric-figure .missing-value { font-size: 24px; letter-spacing: -.02em; }
 .metric-hero .metric-figure strong { font-size: 48px; }
 .metric-hero .metric-figure .missing-value { font-size: 26px; }
-.metric-unit { color: var(--muted); font-size: 14px; white-space: pre-wrap; }
+.metric-figure strong.long-value { font-size: 24px; }
+.metric-hero .metric-figure strong.long-value { font-size: 30px; }
+.metric-unit { color: var(--muted); font-size: 14px; }
 .metric-card small { display: block; margin-top: var(--label-gap); }
 .metric-card small strong { color: var(--ink); }
 .metric-baseline { color: var(--muted); font-size: 13px; margin-top: 5px; }
@@ -186,15 +191,22 @@ input, .selection-trigger { min-width: 0; width: 100%; min-height: 42px; color: 
 .selected-insight > h2 { display: flex; gap: 8px; align-items: center; font-size: 24px; }
 .selected-insight > h2 .metric-icon { width: 24px; height: 24px; }
 .selected-insight > .inline-selection { margin-top: -18px; }
+.selected-insight > .inline-selection .selection-trigger { border-color: transparent; background: transparent; padding-inline: 8px; }
+.selected-insight > .inline-selection .selection-trigger:hover > span { text-decoration: underline; text-underline-offset: 3px; }
 .daily-comparison { padding: var(--compact-padding); margin-top: -12px; }
 .daily-comparison dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
 .daily-comparison dt { color: var(--muted); font-size: 13px; }
-.daily-comparison p { margin-top: 10px; }
+.daily-comparison time::before { content: "· "; }
+.daily-comparison > p { margin-top: 10px; }
+.daily-comparison dl > div + div dd { color: var(--muted); }
+.comparison-method { margin-top: 6px; color: var(--muted); font-size: 13px; }
+.comparison-method summary { width: fit-content; color: var(--accent); cursor: pointer; }
+.comparison-method p { margin-top: 5px; }
 .comparison-change { color: var(--ink); font-weight: 600; }
 .business-period-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--card-gap); }
 .business-period-card { padding: var(--compact-padding); overflow-wrap: anywhere; }
 .business-period-card .metric-figure { margin-block: 9px 5px; }
-.business-period-card .metric-figure strong { font-size: 28px; }
+.business-period-card .metric-figure strong:not(.long-value) { font-size: 28px; }
 .business-period-card h4 + p { margin-top: 2px; }
 
 .chart-panel, .selected-insight .summary-panel { margin-bottom: 0; }
@@ -204,15 +216,17 @@ input, .selection-trigger { min-width: 0; width: 100%; min-height: 42px; color: 
 .chart-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .primary-key { background: var(--accent); }
 .comparison-key { background: var(--comparison); }
-.chart-legend .missing-key { width: 7px; height: 7px; border: 1px solid var(--muted); border-radius: 50%; background: var(--unavailable-slot); }
 .chart-wrap { width: 100%; height: clamp(235px, 28vw, 320px); margin-top: 8px; }
+.chart-gap-note { margin-top: 4px; }
 .chart-tooltip { border: 1px solid var(--line); background: var(--paper); box-shadow: var(--shadow); color: var(--ink); border-radius: var(--control-radius); padding: 10px 12px; font-size: 13px; }
 .chart-tooltip div { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .primary-bar path { cursor: pointer; }
 .disclosure { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .disclosure summary { color: var(--accent); font-weight: 500; cursor: pointer; }
 .disclosure summary + * { margin-top: 10px; }
-.hourly-disclosure summary { display: list-item; padding-block: 4px; font-size: 14px; }
+.hourly-disclosure summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; font-size: 14px; list-style: none; }
+.hourly-disclosure summary::-webkit-details-marker { display: none; }
+.hourly-disclosure[open] summary .chevron { transform: rotate(180deg); }
 .insight-tools { margin-top: -14px; border-top: 0; padding-top: 0; font-size: 14px; }
 .metric-definitions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--card-gap); }
 .metric-definitions dt { font-weight: 600; }
@@ -250,12 +264,16 @@ th { font-weight: 600; }
   .header-row { align-items: flex-start; flex-direction: column; gap: 5px; padding-block: 10px; }
   .navigation { gap: 0; margin-left: -8px; }
   .navigation a { padding: 6px 8px; font-size: 13px; }
-  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 9px; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 12px; }
   .device-field { grid-column: 1 / -1; }
   .device-help > div { left: auto; right: 0; }
+  .static-field dd { padding-inline: 0; }
+  .date-field input { padding-inline: 7px; }
+  .date-field .button { padding-inline: 8px; }
+  .daily-comparison time { display: block; }
+  .daily-comparison time::before { content: none; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-card-label { gap: 5px; padding-right: 0; }
-  .metric-card { padding-top: 22px; }
   .metric-selected { top: 5px; right: 6px; width: 14px; height: 14px; }
   .business-period-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
   .chart-legend { width: 100%; }
