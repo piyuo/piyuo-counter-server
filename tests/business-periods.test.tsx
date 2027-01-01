@@ -150,7 +150,7 @@ describe('Business Periods dashboard', () => {
     expect(html.indexOf('Business Periods')).toBeLessThan(html.indexOf('Hourly Activity'))
     for (const content of [
       'Breakfast', '07:00–09:00', 'Lunch', '11:30–13:30', 'Dinner', '17:00–19:00',
-      '132</strong>', '264</strong>', '228</strong>', ' /hr</span>', 'Based on 120 min', '+10% vs yesterday',
+      '132</strong>', '264</strong>', '228</strong>', '/hr</span>', 'Based on 120 min', '+10% vs yesterday',
     ]) expect(html).toContain(content)
   })
 
@@ -161,6 +161,8 @@ describe('Business Periods dashboard', () => {
     expect(html).toMatch(/daily-comparison.*?July 15, 2026.*?1<\/strong>.*?Yesterday.*?July 14, 2026.*?1<\/strong>/)
     expect(html).toMatch(/Business Periods.*?Breakfast.*?1<\/strong>.*?Based on 120 min/)
     expect(html).toContain('Avg. Occupancy by business-local hour')
+    expect(html).toContain('Comparison method')
+    expect(html).toContain('Both dates use business-local observation slots before 24:00.')
     expect(html).not.toContain('132</strong>')
   })
 
@@ -171,7 +173,7 @@ describe('Business Periods dashboard', () => {
     ])
     const summary = summarizeBusinessPeriods(custom, [observation(11, 30, 0)], [], 0, 'passBy')
     const html = renderToStaticMarkup(<BusinessPeriods periods={summary} metric="passBy" target="people" />)
-    expect(html).toMatch(/Opening.*11:30–11:35.*0<\/strong>.* \/hr.*Based on 5 min/)
+    expect(html).toMatch(/Opening.*11:30–11:35.*0<\/strong>.*\/hr.*Based on 5 min/)
     expect(html).toMatch(/Closing.*19:00–19:05.*—.*No observations/)
     expect(renderToStaticMarkup(<BusinessPeriods periods={[]} metric="passBy" target="people" />)).toBe('')
   })

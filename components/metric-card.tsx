@@ -28,9 +28,14 @@ export function MetricFigure({ value, metric, target, mode, omitTarget = false }
   const formatted = formatMetric(value, metric, target, mode)
   const [figure, unit] = formatted.match(/^([\d,.]+)(.*)$/)?.slice(1) ?? [formatted, '']
   const showUnit = unit && !(omitTarget && metric.startsWith('occupancy'))
+  const groups = figure.length > 11 ? figure.split(',') : [figure]
   return <span className="metric-figure">
-    <strong className={typeof value === 'number' ? undefined : 'missing-value'}>{figure}</strong>
-    {showUnit && <span className="metric-unit">{unit}</span>}
+    {groups.length > 1 ? (
+      <strong className="long-value">{groups.map((group, index) => (
+        <span key={index}>{index > 0 && <>,<wbr /></>}{group}</span>
+      ))}</strong>
+    ) : <strong className={typeof value === 'number' ? undefined : 'missing-value'}>{figure}</strong>}
+    {showUnit && <span className="metric-unit">{unit.trimStart()}</span>}
   </span>
 }
 

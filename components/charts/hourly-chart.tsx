@@ -1,9 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Bar, BarChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatMetric, metrics, observedTime, type Metric, type MetricValue } from '@/lib/metric-display'
 
+const hourTicks = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00']
 const axisNumber = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 })
 
 export type HourPoint = {
@@ -24,7 +25,7 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
     primary: typeof point.primary === 'number' ? point.primary : null,
     comparison: typeof point.comparison === 'number' ? point.comparison : null,
   }))
-  const hasMissing = chartData.some(point => point.primary === null)
+  const hasMissing = chartData.some(point => point.primary === null || (comparisonLabel && point.comparison === null))
   const zeroMarker = (value: number | null | undefined) => value === 0 ? 3 : 0
   const units = metrics[metric].kind === 'event'
     ? mode === 'rate' ? 'Events / hour' : 'Recorded events'
@@ -36,7 +37,6 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
         <div className="chart-legend">
           <span><i className="primary-key" /> Selected date</span>
           {comparisonLabel && <span><i className="comparison-key" /> {comparisonLabel}</span>}
-          {hasMissing && <span><i className="missing-key" /> Selected date unavailable</span>}
         </div>
       </div>
       <div className="chart-wrap" aria-label={metrics[metric].label + ' by civil hour'}>
@@ -44,14 +44,10 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
           <BarChart data={chartData} margin={{ top: 12, right: 8, bottom: 8, left: 0 }} barGap={3}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="hour" tickLine={false} axisLine={{ stroke: 'var(--line)' }}
-              tick={{ fontSize: 12, fill: 'var(--muted)' }} minTickGap={16} />
+              tick={{ fontSize: 12, fill: 'var(--muted)' }} ticks={hourTicks} interval={0} />
             <YAxis width={45} tickLine={false} axisLine={false} tickCount={5} niceTicks="snap125"
               tick={{ fontSize: 12, fill: 'var(--muted)' }} tickFormatter={value => axisNumber.format(value)}
               domain={[0, 'auto']} />
-            {chartData.map(point => point.primary === null && (
-              <ReferenceDot key={point.hour} x={point.hour} y={0} r={3}
-                fill="var(--unavailable-slot)" stroke="var(--muted)" strokeWidth={1} />
-            ))}
             <Tooltip
               filterNull={false}
               cursor={{ fill: 'var(--tint)' }}
@@ -79,6 +75,7 @@ export function HourlyChart({ points, metric, mode, target, comparisonLabel }: {
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {hasMissing && <p className="subtle chart-gap-note">Gaps indicate no available observations for this metric. Short bars at the baseline indicate recorded zero.</p>}
     </>
   )
 }

@@ -9,7 +9,7 @@ type Props = {
   devices: Option[]
   targets: Option[]
   areas: Option[]
-  dates: string[]
+  dates: Option[]
 }
 
 function filterUrl(selection: Record<string, string>, field: string, value: string) {
@@ -36,12 +36,12 @@ export function DashboardFilters({ selection, devices, targets, areas, dates }: 
   ) : (
     <dl className="static-field">
       <dt className="control-label">{label}</dt>
-      <dd>{options[0]?.[1]}</dd>
+      <dd title={options[0]?.[1]}>{options[0]?.[1]}</dd>
     </dl>
   )
 
   return (
-    <form className="filters" onSubmit={submit} aria-label="Dashboard filters">
+    <form className="panel filters" onSubmit={submit} aria-label="Dashboard filters">
       <div className="device-field">
         {field('device', selection.source ? 'Device' : 'Device ID', devices)}
         {!selection.source && (
@@ -65,7 +65,7 @@ export function DashboardFilters({ selection, devices, targets, areas, dates }: 
         </div>
       </div>
       {dates.length > 0 && (
-        <SelectionMenu label="Dates with observations" options={dates.map(value => [value, value])}
+        <SelectionMenu label="Recorded dates" options={dates}
           value={selection.date} placeholder="Choose a date" onChange={value => change('date', value)} />
       )}
     </form>
