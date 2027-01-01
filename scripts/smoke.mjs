@@ -278,8 +278,10 @@ async function verifyDemo(server, upload, sentinels) {
   const dashboardRsc = await fetchRsc(server.origin, dashboardHref)
 
   assert.match(toText(dashboardHtml), new RegExp(id))
-  assert.match(toText(dashboardHtml), /You can find your device ID in the Settings page of Piyuo Counter\./)
-  assert.doesNotMatch(dashboardHtml, /id="filter-device"/)
+  const deviceHelp = dashboardHtml.match(/<details class="device-help">([\s\S]*?)<\/details>/)?.[1]
+  assert.ok(deviceHelp, 'expected contextual device ID help')
+  assert.match(toText(deviceHelp), /Find your device ID in Settings in the Piyuo Counter App\./)
+  assert.match(dashboardHtml, /class="device-field"><dl class="static-field">/)
   assert.match(toText(dashboardHtml), /\b1 stored observations\b/)
   assert.ok(dashboardHtml.includes('Entire Scene') && dashboardHtml.includes('Area 7'), 'demo dashboard missing neutral area names')
   assertNoSentinels(dashboardHtml, sentinels, 'demo dashboard HTML')
@@ -348,12 +350,12 @@ async function verifyDemo(server, upload, sentinels) {
   const secondId = '00000000-0000-4000-8000-000000000002'
   await postUpload(server.origin, { ...upload, deviceId: secondId })
   const multipleHtml = await fetchHtml(server.origin, '/dashboard')
-  const picker = multipleHtml.match(/<select[^>]*id="filter-device"[^>]*>([\s\S]*?)<\/select>/)?.[1]
+  const picker = multipleHtml.match(/class="device-field"[\s\S]*?role="listbox"[^>]*>([\s\S]*?)<\/div>/)?.[1]
   assert.ok(picker, 'expected a device dropdown for multiple uploads')
   assert.ok(picker.indexOf(secondId) < picker.indexOf(id), 'expected the latest device first')
-  assert.match(picker, new RegExp('value="' + secondId + '" selected=""'))
+  assert.match(picker, new RegExp('aria-selected="true"[^>]*><span>' + secondId + '</span>'))
   const explicitHtml = await fetchHtml(server.origin, '/dashboard?device=' + id)
-  assert.match(explicitHtml, new RegExp('value="' + id + '" selected=""'))
+  assert.match(explicitHtml, new RegExp('aria-selected="true"[^>]*><span>' + id + '</span>'))
 }
 
 async function main() {
