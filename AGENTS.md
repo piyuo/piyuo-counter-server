@@ -11,6 +11,13 @@
 
 - For user-facing UI creation, changes, or visual review, use [the Piyuo UI design skill](skills/piyuo-ui-design/SKILL.md); skip it for backend-only work.
 
+## Coding guardrails
+
+- Make the smallest change that fully meets the request. Leave unrelated code and formatting alone.
+- Follow existing conventions and keep distinct responsibilities separate.
+- Comment only non-obvious logic, especially why it exists.
+- Before opening a PR, run the checks in [CONTRIBUTING.md](CONTRIBUTING.md), add or update tests for changed behavior, and review the diff for unintended or unnecessary changes. Report anything you couldn't verify.
+
 ## Sample server design
 
 - Teach developers how to build a Piyuo Counter server. Prefer explicit data flow, readable functions, minimal dependencies, and tests that show how observations move from upload through the dashboard.
