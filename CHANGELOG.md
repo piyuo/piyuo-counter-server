@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/piyuo/piyuo-counter-server/compare/v0.2.0...v0.3.0) (2027-01-02)
+
+
+### Features
+
+* **ui:** align the insights dashboard [#74](https://github.com/piyuo/piyuo-counter-server/issues/74) ([3cfea5b](https://github.com/piyuo/piyuo-counter-server/commit/3cfea5bafa69da2fd701ea20534cb5b14343c0b9))
+
+
+### Bug Fixes
+
+* **home:** open demo in a new tab [#63](https://github.com/piyuo/piyuo-counter-server/issues/63) ([1216092](https://github.com/piyuo/piyuo-counter-server/commit/1216092347b688249cbc42a4aae8090eefe8a4bb))
+* **ui:** polish the insights dashboard [#74](https://github.com/piyuo/piyuo-counter-server/issues/74) ([00b4e6e](https://github.com/piyuo/piyuo-counter-server/commit/00b4e6e148ee024424ad364c372be7f3023b18bf))
+
 ## [0.2.0](https://github.com/piyuo/piyuo-counter-server/compare/v0.1.1...v0.2.0) (2026-12-28)
 
 
